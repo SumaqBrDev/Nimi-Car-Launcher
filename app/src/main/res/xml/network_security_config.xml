@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Cleartext stays permitted in the base config on purpose: internet radio streams and station favicons
+        are served from arbitrary third-party hosts and many of them only offer plain http, so a per-domain
+        allow-list cannot be maintained. The launcher's own API calls (Spotify, Google, weather) use https.
+    -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
