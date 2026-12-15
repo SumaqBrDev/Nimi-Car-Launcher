@@ -19,7 +19,7 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 - **Floating button**: a draggable round button over other apps (press and hold to drag, tap to return to the launcher) and an optional floating speedometer. Settings > Floating button: Off, Home button or Speed + home.
 - The 36 dp status strip (clock, GPS, Bluetooth, network) is optional and off by default; the same info is in Settings > Status.
 
-- **Account (beta)**: optional Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the account section reports that sign-in is not available. Nothing else in the app requires an account.
+- **Account (in development)**: optional Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the account section reports that sign-in is not available. Nothing else in the app requires an account. The code is not yet in this repository.
 
 ## Documentation
 
@@ -182,7 +182,7 @@ app/src/main/java/com/antigravity/nimilauncher/
   navigation/ Navigation SDK controller, map host, Places client, turn-by-turn service
 ```
 
-Data also includes `data/obd/` (ELM327 client and Bluetooth transports), and `AuthRepository` / `NavUsageRepository` for the optional account. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full package map.
+Data also includes `data/obd/` (ELM327 client and Bluetooth transports). `AuthRepository` / `NavUsageRepository` for the optional account are in development and not yet in this repository. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full package map.
 
 ## Notes
 
@@ -210,7 +210,7 @@ keyPassword=...
 
 Then run `gradlew.bat assembleRelease` (APK, `app/build/outputs/apk/release/`) or `gradlew.bat bundleRelease` (AAB, `app/build/outputs/bundle/release/`).
 
-The official keystore lives outside the project and outside OneDrive at `C:\Users\team support\.android-keystores\antigravity-carlauncher-release.jks`, and its password is stored in `keystore.properties`.
+Keep the release keystore outside the project folder and outside any synced folder (for example `<user-home>/.android-keystores/release.jks`). Its password lives only in the git-ignored `keystore.properties`.
 
 **Back up the `.jks` file and its password somewhere safe (for example a password manager plus an offline copy). If you lose either one, you can no longer publish updates to the same app on Google Play.**
 
