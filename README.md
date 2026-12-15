@@ -19,6 +19,23 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 - **Floating button**: a draggable round button over other apps (press and hold to drag, tap to return to the launcher) and an optional floating speedometer. Settings > Floating button: Off, Home button or Speed + home.
 - The 36 dp status strip (clock, GPS, Bluetooth, network) is optional and off by default; the same info is in Settings > Status.
 
+- **Account (beta)**: optional Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the account section reports that sign-in is not available. Nothing else in the app requires an account.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [Functional specification](docs/FUNCTIONAL_SPEC.md) | Purpose, target device, every feature by screen, permissions, fallbacks and edge cases |
+| [Architecture](docs/ARCHITECTURE.md) | Layers, state management, navigation, services, integrations, persistence, build flags, diagrams |
+| [Technology stack](docs/TECH_STACK.md) | Languages, SDK levels, versions, libraries and why they are used, external APIs, secrets handling |
+| [Screenshots](docs/screenshots/INDEX.md) | Screenshot index of the main screens |
+
+Also see [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Screenshots
+
+Captured screens are indexed in [docs/screenshots](docs/screenshots/INDEX.md).
+
 ## Build
 
 Requirements: JDK 17 (Android Studio JBR works) and the Android SDK with `platforms;android-36` and `build-tools;36.0.0`.
@@ -150,7 +167,7 @@ The build succeeds and the app never crashes. The map page and the Navigate scre
 ### Notes
 
 - The Navigation SDK manifest adds `ACCESS_BACKGROUND_LOCATION`, `READ_GSERVICES` and related permissions; the launcher never requests background location at runtime.
-- `defaultConfig` keeps only `arm64-v8a` and `armeabi-v7a` (head units are ARM), which drops the SDK's x86 native libraries. Remove the `ndk { abiFilters }` line to run on an x86 emulator.
+- `defaultConfig` keeps only `arm64-v8a` and `armeabi-v7a` (head units are ARM), which drops the SDK's x86 native libraries. Pass `-PemulatorAbi` to Gradle (for example `./gradlew assembleDebug -PemulatorAbi`) to also package the `x86` and `x86_64` libraries for an emulator.
 - Release builds rely on the SDK's embedded consumer R8 rules. The default `proguard-android-optimize.txt` already satisfies its requirement of not merging classes.
 
 ## Structure
@@ -164,6 +181,8 @@ app/src/main/java/com/antigravity/nimilauncher/
   ui/        ViewModels (StateFlow), LauncherApp, screens/ (music/ is the hub), components/, theme/
   navigation/ Navigation SDK controller, map host, Places client, turn-by-turn service
 ```
+
+Data also includes `data/obd/` (ELM327 client and Bluetooth transports), and `AuthRepository` / `NavUsageRepository` for the optional account. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full package map.
 
 ## Notes
 
