@@ -10,7 +10,7 @@ class SpeedDeriverTest {
 
     private val deriver = SpeedDeriver()
 
-    /** One degree of latitude is about 111,195 m on the sphere used by the test `Location` stand-in. */
+    /** One degree of latitude is about 111,195 m with the haversine helper used by default. */
     private fun fix(
         tMs: Long,
         northM: Double = 0.0,
@@ -137,10 +137,49 @@ class SpeedDeriverTest {
         assertNull(out.speedMps)
     }
 
+    @Test
+    fun `the injected distance function drives the derived speed`() {
+        val fake = SpeedDeriver(distance = { _, _, _, _ -> 40f })
+        fake.fill(fix(0))
+        val out = fake.fill(fix(4_000))
+        assertEquals(10f, out.speedMps!!, 0.001f)
+    }
+
+    @Test
+    fun `a reported speed above half a metre per second wins over a contradicting derived speed`() {
+        var last: DeviceLocation? = null
+        for (second in 0..6) last = deriver.fill(fix(second * 1_000L, northM = second * 10.0, speed = 5f))
+        assertEquals(5f, last!!.speedMps!!, 0.001f)
+    }
+
+    @Test
+    fun `a recent speed makes a fast acceleration reachable`() {
+        deriver.fill(fix(0, speed = 0f))
+        deriver.fill(fix(5_000))
+        val out = deriver.fill(fix(9_000, northM = 112.0))
+        assertEquals(28f, out.speedMps!!, 0.5f)
+    }
+
+    @Test
+    fun `the last known speed is forgotten after the speed memory expires`() {
+        deriver.fill(fix(0, speed = 0f))
+        assertNull(deriver.fill(fix(20_000)).speedMps)
+        // 28 m/s from a speed last seen 24 s ago is judged against a 3 s window (9.3 m/s2), so it is held back.
+        assertNull(deriver.fill(fix(24_000, northM = 112.0)).speedMps)
+    }
+
+    @Test
+    fun `a baseline older than the history window is not used`() {
+        deriver.fill(fix(0))
+        assertNull(deriver.fill(fix(13_000, northM = 130.0)).speedMps)
+        val out = deriver.fill(fix(16_000, northM = 160.0))
+        assertEquals(10f, out.speedMps!!, 0.2f)
+    }
+
     private companion object {
         const val T0 = 100_000L
         const val BASE_LAT = 40.0
         const val BASE_LON = -3.0
-        const val METERS_PER_DEGREE = 111_194.9
+        const val METERS_PER_DEGREE = 111_195.0
     }
 }

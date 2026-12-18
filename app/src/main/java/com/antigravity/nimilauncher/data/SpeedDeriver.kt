@@ -1,6 +1,5 @@
 package com.antigravity.nimilauncher.data
 
-import android.location.Location
 import kotlin.math.abs
 
 /**
@@ -15,8 +14,10 @@ import kotlin.math.abs
  * a tunnel or a stale cached fix) is held back: the baseline restarts at the current fix and the value
  * is only shown once the next derivation confirms it. Network and IP fixes pass through untouched.
  * Safe to call from several threads.
+ *
+ * [distance] measures metres between two coordinates; it defaults to the pure-Kotlin [GeoMath] helper.
  */
-internal class SpeedDeriver {
+internal class SpeedDeriver(private val distance: DistanceFunction = GeoMath::distanceMeters) {
 
     private val history = ArrayDeque<DeviceLocation>()
     private var lastSpeed: Float? = null
@@ -50,11 +51,10 @@ internal class SpeedDeriver {
     private fun derive(fix: DeviceLocation): Float? {
         val base = history.lastOrNull { fix.elapsedMs - it.elapsedMs in MIN_BASELINE_MS..HISTORY_MS } ?: return null
         val seconds = (fix.elapsedMs - base.elapsedMs) / MS_PER_SECOND
-        val result = FloatArray(1)
-        Location.distanceBetween(base.lat, base.lon, fix.lat, fix.lon, result)
+        val meters = distance(base.lat, base.lon, fix.lat, fix.lon)
         val noiseFloor = maxOf(base.accuracyM ?: 0f, fix.accuracyM ?: 0f, MIN_NOISE_M)
-        if (result[0] <= noiseFloor) return 0f
-        val speed = result[0] / seconds
+        if (meters <= noiseFloor) return 0f
+        val speed = meters / seconds
         return speed.takeIf { it <= MAX_SPEED_MPS }
     }
 

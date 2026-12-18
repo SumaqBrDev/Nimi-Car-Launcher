@@ -102,8 +102,57 @@ class TripTrackerTest {
         assertEquals(0.0, tracker.state.distanceM, 0.0)
     }
 
+    @Test
+    fun `a backwards timestamp restarts the anchor without counting it`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 10.0))
+        tracker.onLocation(fix(500, 500.0))
+        assertEquals(10.0, tracker.state.distanceM, 1.0)
+        assertEquals(1_000L, tracker.state.movingMs)
+        tracker.onLocation(fix(1_500, 510.0))
+        assertEquals(20.0, tracker.state.distanceM, 1.0)
+        assertEquals(2_000L, tracker.state.movingMs)
+    }
+
+    @Test
+    fun `a slow fix resets the anchor so the standstill drift is not counted`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 10.0))
+        tracker.onLocation(fix(2_000, 20.0, speed = 0.2f))
+        tracker.onLocation(fix(3_000, 30.0))
+        assertEquals(20.0, tracker.state.distanceM, 1.0)
+        assertEquals(2_000L, tracker.state.movingMs)
+    }
+
+    @Test
+    fun `a fix without accuracy counts any movement`() {
+        tracker.onLocation(fix(0, 0.0, accuracy = null))
+        tracker.onLocation(fix(1_000, 0.5, accuracy = null))
+        assertEquals(0.5, tracker.state.distanceM, 0.05)
+    }
+
+    @Test
+    fun `accumulation continues on top of a non-empty initial trip`() {
+        val resumed = TripTracker(TripState(startMs = 7L, distanceM = 1_000.0, movingMs = 60_000L, maxSpeedMps = 20f))
+        resumed.onLocation(fix(0, 0.0))
+        resumed.onLocation(fix(1_000, 10.0))
+        assertEquals(1_010.0, resumed.state.distanceM, 1.0)
+        assertEquals(61_000L, resumed.state.movingMs)
+        assertEquals(20f, resumed.state.maxSpeedMps, 0.001f)
+        assertEquals(7L, resumed.state.startMs)
+    }
+
+    @Test
+    fun `the injected distance function drives the accumulated distance`() {
+        val fake = TripTracker(TripState(startMs = 0L), distance = { _, _, _, _ -> 42f })
+        fake.onLocation(fix(0, 0.0))
+        fake.onLocation(fix(1_000, 10.0))
+        fake.onLocation(fix(2_000, 20.0))
+        assertEquals(84.0, fake.state.distanceM, 0.001)
+    }
+
     private companion object {
         const val T0 = 100_000L
-        const val METERS_PER_DEGREE = 111_194.9
+        const val METERS_PER_DEGREE = 111_195.0
     }
 }

@@ -36,7 +36,7 @@ enum class ObdPid(val code: Int, val byteCount: Int) {
 /** Pure text handling for ELM327 responses; no Android or I/O dependencies. */
 object Elm327Parser {
 
-    private val voltageRegex = Regex("""(\d{1,2}(?:\.\d{1,2})?)\s*V""", RegexOption.IGNORE_CASE)
+    private val voltageRegex = Regex("""(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*V""", RegexOption.IGNORE_CASE)
     private val hexRegex = Regex("^[0-9A-F]+$")
 
     /** Status lines the adapter prints that carry no data. */

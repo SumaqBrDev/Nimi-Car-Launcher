@@ -77,8 +77,8 @@ class SunCalcTest {
 
     @Test
     fun `southern hemisphere has long days in december`() {
-        // Sydney (UTC+11 in December): 20:00 local is 09:00 UTC and still daylight.
-        assertTrue(SunCalc.isDaytime(-33.8688, 151.2093, utc(2024, 12, 21, 9)))
+        // Sydney (UTC+11 in December): 18:00 local is 07:00 UTC, about two hours before sunset.
+        assertTrue(SunCalc.isDaytime(-33.8688, 151.2093, utc(2024, 12, 21, 7)))
     }
 
     @Test

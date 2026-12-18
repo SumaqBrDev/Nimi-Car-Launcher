@@ -1,6 +1,5 @@
 package com.antigravity.nimilauncher.data
 
-import android.location.Location
 import kotlin.math.abs
 
 /**
@@ -9,8 +8,10 @@ import kotlin.math.abs
  * Distance is the sum of deltas between accepted anchor points. A point only becomes the new
  * anchor once it is farther than its reported accuracy from the previous one (jitter filter),
  * and nothing is counted below [MIN_MOVING_SPEED_MPS] (about 2 km/h).
+ *
+ * [distance] measures metres between two coordinates; it defaults to the pure-Kotlin [GeoMath] helper.
  */
-class TripTracker(initial: TripState) {
+class TripTracker(initial: TripState, private val distance: DistanceFunction = GeoMath::distanceMeters) {
 
     var state: TripState = initial
         private set
@@ -78,11 +79,7 @@ class TripTracker(initial: TripState) {
         return plausible
     }
 
-    private fun distanceBetween(a: DeviceLocation, b: DeviceLocation): Float {
-        val result = FloatArray(1)
-        Location.distanceBetween(a.lat, a.lon, b.lat, b.lon, result)
-        return result[0]
-    }
+    private fun distanceBetween(a: DeviceLocation, b: DeviceLocation): Float = distance(a.lat, a.lon, b.lat, b.lon)
 
     private companion object {
         const val MIN_MOVING_SPEED_MPS = 0.55f

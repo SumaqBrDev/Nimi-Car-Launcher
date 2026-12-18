@@ -157,4 +157,27 @@ class Elm327ParserTest {
         assertNull(Elm327Parser.batteryVoltage("NO DATA"))
         assertNull(Elm327Parser.batteryVoltage(""))
     }
+
+    @Test
+    fun `a voltage with a stray leading digit is rejected instead of truncated`() {
+        // "112.6V" must not be read as 12.6 V by dropping the first digit.
+        assertNull(Elm327Parser.batteryVoltage("112.6V"))
+        assertEquals(14.2, Elm327Parser.batteryVoltage("14.2 V")!!, 0.0)
+        assertEquals(12.64, Elm327Parser.batteryVoltage("12.64V")!!, 0.0)
+    }
+
+    @Test
+    fun `adapter error replies give no battery voltage`() {
+        assertNull(Elm327Parser.batteryVoltage("?"))
+        assertNull(Elm327Parser.batteryVoltage("ERROR"))
+        assertNull(Elm327Parser.batteryVoltage("UNABLE TO CONNECT"))
+    }
+
+    @Test
+    fun `question mark and ERROR replies give no PID reading`() {
+        assertNull(value("?", ObdPid.RPM))
+        assertNull(value("ERROR", ObdPid.RPM))
+        assertTrue(Elm327Parser.isNoData("CAN ERROR"))
+        assertFalse(Elm327Parser.isNoData("41 0C 1A F8"))
+    }
 }

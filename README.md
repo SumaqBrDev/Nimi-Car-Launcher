@@ -1,5 +1,7 @@
 # Nimi Car Launcher
 
+[![CI](https://github.com/SumaqBrDev/Nimi-Car-Launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/SumaqBrDev/Nimi-Car-Launcher/actions/workflows/ci.yml)
+
 Original Android car-head-unit launcher by Antigravity. Kotlin, Jetpack Compose, Media3. Every feature is free: no ads, billing or license checks. Dual-licensed: [GNU AGPL v3.0](LICENSE) or a [commercial license](COMMERCIAL_LICENSE.md).
 
 Package `com.antigravity.nimilauncher` · minSdk 29 (Android 10 or newer) · targetSdk/compileSdk 36 · landscape-first, portrait supported. One APK covers Android 10 through 16.
@@ -64,7 +66,9 @@ Requirements: JDK 17 (Android Studio JBR works) and the Android SDK with `platfo
 ./gradlew :app:testDebugUnitTest
 ```
 
-Local JVM unit tests (JUnit 4, no emulator needed) cover the pure logic: speed derivation and the phantom-speed guard (`SpeedDeriver`), ELM327/OBD-II response parsing (`Elm327Parser`), day/night calculation (`SunCalc`), trip distance accumulation (`TripTracker`) and duration formatting. UI, ViewModels and the Navigation SDK integration are not covered by automated tests.
+Local JVM unit tests (JUnit 4, no emulator needed, no Android stand-ins) cover the pure logic: speed derivation and the phantom-speed guard (`SpeedDeriver`), trip distance accumulation (`TripTracker`), the pure-Kotlin distance helper (`GeoMath`, checked against published city-pair distances), ELM327/OBD-II response parsing including truncated, garbage and error replies (`Elm327Parser`), day/night calculation (`SunCalc`), and the formatting helpers (distance, remaining time, clock and duration, including decimal-comma locales). UI, ViewModels and the Navigation SDK integration are not covered by automated tests.
+
+The same command plus `:app:assembleDebug` runs on every push and pull request to `main` in GitHub Actions (`.github/workflows/ci.yml`); it needs no secrets, and test reports are uploaded as an artifact when it fails.
 
 The project path contains spaces and lives under OneDrive. `org.gradle.vfs.watch=false` is set in `gradle.properties` to avoid file-watcher problems there.
 
