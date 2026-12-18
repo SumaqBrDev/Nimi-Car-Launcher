@@ -88,8 +88,9 @@ All libraries are declared in the version catalog `gradle/libs.versions.toml` an
 | --- | --- | --- |
 | `com.posthog:posthog-android` | 4.1.0 | Optional product analytics; started only when a key is configured |
 | `com.android.tools:desugar_jdk_libs_nio` | 2.1.5 | Core library desugaring (`coreLibraryDesugaring`) |
+| `junit:junit` (`testImplementation`) | 4.13.2 | Local JVM unit tests in `app/src/test` |
 
-Not used (verified in `app/build.gradle.kts`): no dependency injection framework, no Room, no Retrofit/OkHttp, no image-loading library, no JSON library beyond `org.json`, no test dependencies. HTTP is done with `HttpURLConnection`, artwork is loaded by a small in-app component (`ArtImage`) using `HttpURLConnection` and `BitmapFactory`.
+Not used (verified in `app/build.gradle.kts`): no dependency injection framework, no Room, no Retrofit/OkHttp, no image-loading library, no JSON library beyond `org.json`, no mocking framework or Robolectric. HTTP is done with `HttpURLConnection`, artwork is loaded by a small in-app component (`ArtImage`) using `HttpURLConnection` and `BitmapFactory`.
 
 ## 3. External services and APIs
 

@@ -127,4 +127,5 @@ dependencies {
     implementation(libs.google.navigation)
     implementation(libs.google.places)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+    testImplementation(libs.junit)
 }

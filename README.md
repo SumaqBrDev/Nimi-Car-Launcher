@@ -58,6 +58,14 @@ Requirements: JDK 17 (Android Studio JBR works) and the Android SDK with `platfo
 
    Output: `app/build/outputs/apk/debug/app-debug.apk`. Run `./gradlew lintDebug` for lint.
 
+### Running tests
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+Local JVM unit tests (JUnit 4, no emulator needed) cover the pure logic: speed derivation and the phantom-speed guard (`SpeedDeriver`), ELM327/OBD-II response parsing (`Elm327Parser`), day/night calculation (`SunCalc`), trip distance accumulation (`TripTracker`) and duration formatting. UI, ViewModels and the Navigation SDK integration are not covered by automated tests.
+
 The project path contains spaces and lives under OneDrive. `org.gradle.vfs.watch=false` is set in `gradle.properties` to avoid file-watcher problems there.
 
 ## PostHog analytics
