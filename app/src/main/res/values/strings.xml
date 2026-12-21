@@ -452,4 +452,12 @@
     <string name="settings_cat_workarounds_summary">Diagnostics and fixes for head units that hide system pages</string>
     <string name="settings_cat_about">About and status</string>
     <string name="settings_cat_about_summary">Connections, permissions, version</string>
+    <string name="settings_account">Account</string>
+    <string name="account_sign_in">Sign in with Google</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_signed_in">Signed in</string>
+    <string name="account_destinations_month">Navigation destinations this month: %1$d</string>
+    <string name="account_error_no_account">No Google account found on this device.</string>
+    <string name="account_error_unavailable">Sign-in is not available in this build.</string>
+    <string name="account_error_failed">Sign-in failed. Check your connection and try again.</string>
 </resources>

@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import com.antigravity.nimilauncher.data.AppLocale
+import com.antigravity.nimilauncher.data.AuthRepository
+import com.antigravity.nimilauncher.data.NavUsageRepository
 import com.antigravity.nimilauncher.data.SettingsRepository
 import com.antigravity.nimilauncher.data.obd.ObdRepository
 import com.antigravity.nimilauncher.data.spotify.SpotifyApi
@@ -34,7 +36,13 @@ class App : Application() {
     val obd: ObdRepository by lazy { ObdRepository(this, settings, appScope) }
 
     /** Owner of the Google Navigator; keeps guidance alive across launcher tabs. */
-    val navigation: NavController by lazy { NavController(this, appScope) }
+    val navigation: NavController by lazy { NavController(this, appScope, navUsage) }
+
+    /** Google sign-in via Credential Manager and Firebase; inert without google-services.json. */
+    val auth: AuthRepository by lazy { AuthRepository(this) }
+
+    /** Beta counter of billable navigation destinations per user and month. */
+    val navUsage: NavUsageRepository by lazy { NavUsageRepository(auth, appScope) }
 
     /** Places API (New) client wrapper; unusable (and never initialised) without a Maps key. */
     val places: PlacesRepository by lazy { PlacesRepository(this) }
@@ -52,6 +60,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         initAnalytics()
+        auth.start()
     }
 
     /** Starts PostHog only when an API key was provided at build time. */

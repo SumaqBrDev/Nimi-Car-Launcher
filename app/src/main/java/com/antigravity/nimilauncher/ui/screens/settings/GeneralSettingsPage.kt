@@ -41,6 +41,8 @@ internal fun GeneralSettingsPage(vm: LauncherViewModel) {
     val canWriteSettings = remember(tick) { Settings.System.canWrite(context) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AccountSection()
+
         SectionHeading(stringResource(R.string.settings_launcher))
         AutoCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

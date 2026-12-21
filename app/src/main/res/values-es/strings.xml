@@ -452,4 +452,12 @@
     <string name="settings_cat_workarounds_summary">Diagnóstico y soluciones para equipos que ocultan páginas del sistema</string>
     <string name="settings_cat_about">Acerca de y estado</string>
     <string name="settings_cat_about_summary">Conexiones, permisos, versión</string>
+    <string name="settings_account">Cuenta</string>
+    <string name="account_sign_in">Iniciar sesión con Google</string>
+    <string name="account_sign_out">Cerrar sesión</string>
+    <string name="account_signed_in">Sesión iniciada</string>
+    <string name="account_destinations_month">Destinos de navegación este mes: %1$d</string>
+    <string name="account_error_no_account">No se encontró ninguna cuenta de Google en este dispositivo.</string>
+    <string name="account_error_unavailable">El inicio de sesión no está disponible en esta versión.</string>
+    <string name="account_error_failed">No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.</string>
 </resources>

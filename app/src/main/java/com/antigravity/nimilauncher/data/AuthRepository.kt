@@ -1,0 +1,116 @@
+package com.antigravity.nimilauncher.data
+
+import android.app.Activity
+import android.content.Context
+import android.util.Log
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.posthog.PostHog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
+
+/** The signed-in Google account as far as the UI needs it. */
+data class AccountUser(val uid: String, val email: String?)
+
+/** Outcome of [AuthRepository.signIn]. */
+enum class SignInResult { SUCCESS, CANCELLED, NO_CREDENTIAL, UNAVAILABLE, FAILED }
+
+/**
+ * Google sign-in through Credential Manager, exchanged for a Firebase session. Inert (no Firebase
+ * calls) when the build has no `google-services.json`; [signIn] then returns [SignInResult.UNAVAILABLE].
+ */
+class AuthRepository(private val context: Context) {
+
+    /** False when the build has no Firebase config; sign-in and usage counting are then disabled. */
+    val available: Boolean = FirebaseApp.getApps(context).isNotEmpty()
+    private val auth: FirebaseAuth? by lazy { if (available) FirebaseAuth.getInstance() else null }
+    private val _user = MutableStateFlow<AccountUser?>(null)
+
+    /** Current account, or null when signed out. */
+    val user: StateFlow<AccountUser?> = _user.asStateFlow()
+
+    private var identifiedUid: String? = null
+
+    /** Starts mirroring the Firebase session into [user] and PostHog; call once at app start. */
+    fun start() {
+        auth?.addAuthStateListener { onAuthChanged(it.currentUser?.uid, it.currentUser?.email) }
+    }
+
+    /**
+     * Shows the Google account picker over [activity] and signs the chosen account into Firebase.
+     * Cancellation, a missing Google account and other failures are reported as distinct results.
+     */
+    suspend fun signIn(activity: Activity): SignInResult {
+        val firebaseAuth = auth ?: return SignInResult.UNAVAILABLE
+        val clientId = webClientId() ?: return SignInResult.UNAVAILABLE
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(GetSignInWithGoogleOption.Builder(clientId).build())
+            .build()
+        return try {
+            val credential = CredentialManager.create(activity).getCredential(activity, request).credential
+            if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                Log.e(TAG, "Unexpected credential type: ${credential.type}")
+                return SignInResult.FAILED
+            }
+            val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+            firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+            SignInResult.SUCCESS
+        } catch (_: GetCredentialCancellationException) {
+            SignInResult.CANCELLED
+        } catch (_: NoCredentialException) {
+            SignInResult.NO_CREDENTIAL
+        } catch (e: GetCredentialException) {
+            Log.e(TAG, "Credential Manager failed: ${e.type}", e)
+            SignInResult.FAILED
+        } catch (e: GoogleIdTokenParsingException) {
+            Log.e(TAG, "Google ID token could not be parsed", e)
+            SignInResult.FAILED
+        } catch (e: FirebaseException) {
+            Log.e(TAG, "Firebase sign-in failed", e)
+            SignInResult.FAILED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // UI boundary: any other failure must surface as a result instead of crashing the launcher.
+            Log.e(TAG, "Unexpected sign-in failure", e)
+            SignInResult.FAILED
+        }
+    }
+
+    /** Signs out of Firebase; the state listener clears [user] and resets the PostHog identity. */
+    fun signOut() {
+        auth?.signOut()
+    }
+
+    private fun onAuthChanged(uid: String?, email: String?) {
+        _user.value = uid?.let { AccountUser(it, email) }
+        if (uid == identifiedUid) return
+        // Privacy: PostHog only ever sees the opaque Firebase uid.
+        if (uid != null) PostHog.identify(uid) else PostHog.reset()
+        identifiedUid = uid
+    }
+
+    /** The OAuth web client id generated by the google-services plugin, or null when it is absent. */
+    private fun webClientId(): String? {
+        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        return if (id == 0) null else context.getString(id)
+    }
+
+    private companion object {
+        const val TAG = "NimiAuth"
+    }
+}

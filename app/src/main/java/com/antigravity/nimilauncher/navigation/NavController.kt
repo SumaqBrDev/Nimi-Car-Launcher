@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import com.antigravity.nimilauncher.R
+import com.antigravity.nimilauncher.data.NavUsageRepository
+import com.posthog.PostHog
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.mapsplatform.turnbyturn.model.NavInfo
@@ -84,7 +86,11 @@ data class NavUiState(
  * App-scoped owner of the Google [Navigator]. The Navigator is a process singleton, so holding
  * it here keeps guidance running while the user switches launcher tabs. UI observes [state].
  */
-class NavController(private val app: Application, private val scope: CoroutineScope) {
+class NavController(
+    private val app: Application,
+    private val scope: CoroutineScope,
+    private val navUsage: NavUsageRepository,
+) {
 
     private val _state = MutableStateFlow(NavUiState())
 
@@ -242,6 +248,7 @@ class NavController(private val app: Application, private val scope: CoroutineSc
             if (token != generation || _state.value.status != GuidanceStatus.ROUTING) return@setOnResultListener
             routeTimeout?.cancel()
             Log.i(TAG, "RouteStatus=$status after ${SystemClock.elapsedRealtime() - sentAt} ms")
+            trackDestinationRequest(status)
             if (status == Navigator.RouteStatus.OK) {
                 if (!NavigationApi.areTermsAccepted(app)) {
                     Log.e(TAG, "startGuidance reached but the Google Navigation terms were never accepted")
@@ -264,6 +271,16 @@ class NavController(private val app: Application, private val scope: CoroutineSc
                 fail(errorFor(status), "RouteStatus.$status")
             }
         }
+    }
+
+    /**
+     * Sends the PostHog `nav_destination_requested` event and, when Google processed the request
+     * (routes found or not), counts it as a billable destination. Never affects guidance.
+     */
+    private fun trackDestinationRequest(status: Navigator.RouteStatus?) {
+        val billable = status == Navigator.RouteStatus.OK || status == Navigator.RouteStatus.NO_ROUTE_FOUND
+        PostHog.capture("nav_destination_requested", properties = mapOf("status" to status.toString(), "billable" to billable))
+        if (billable) scope.launch { navUsage.recordBillableDestination() }
     }
 
     private fun onArrived() {

@@ -12,3 +12,12 @@ keystore.properties
 # Local agent tooling
 .atl/
 .codegraph/
+
+# Firebase
+app/google-services.json
+firebase-debug.log
+firestore-debug.log
+.firebase/
+
+# Personal notes (not for the repo)
+PLAY_STORE_BETA.md
