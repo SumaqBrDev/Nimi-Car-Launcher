@@ -63,6 +63,7 @@ internal fun NowPlayingPane(media: MediaState, apps: List<AppInfo>, modifier: Mo
         now == null -> MessageBox(stringResource(R.string.media_nothing_playing), modifier)
         else -> {
             val source = remember(apps, now.packageName) { apps.firstOrNull { it.packageName == now.packageName } }
+            val sourceLabel = remember(source, now.packageName) { source?.label ?: installedLabel(context, now.packageName) }
             Row(
                 modifier = modifier.fillMaxSize().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +91,7 @@ internal fun NowPlayingPane(media: MediaState, apps: List<AppInfo>, modifier: Mo
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.now_playing_from, source?.label ?: now.packageName),
+                        text = stringResource(R.string.now_playing_from, sourceLabel),
                         color = colors.textMuted,
                         fontSize = 14.sp,
                     )
@@ -121,4 +122,12 @@ internal fun NowPlayingPane(media: MediaState, apps: List<AppInfo>, modifier: Mo
             }
         }
     }
+}
+
+/** Display name of an installed package that is missing from the launcher's app list (e.g. the launcher itself). */
+internal fun installedLabel(context: android.content.Context, packageName: String): String = try {
+    val info = context.packageManager.getApplicationInfo(packageName, 0)
+    context.packageManager.getApplicationLabel(info).toString()
+} catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+    packageName
 }

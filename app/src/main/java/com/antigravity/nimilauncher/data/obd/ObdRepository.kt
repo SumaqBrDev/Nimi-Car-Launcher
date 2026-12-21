@@ -49,6 +49,8 @@ class ObdRepository(
     private val context: Context,
     settings: SettingsRepository,
     private val scope: CoroutineScope,
+    /** Replaces the Bluetooth link with this feed when set (demo builds); null in normal builds. */
+    private val demoFeed: Flow<ObdReadings>? = null,
 ) {
     private val _state = MutableStateFlow(ObdState())
     private val _scan = MutableStateFlow(ObdScanState())
@@ -69,7 +71,11 @@ class ObdRepository(
         scope.launch {
             combine(config, attached, retryTick) { cfg, active, _ -> cfg.takeIf { active && it.enabled } }
                 .collectLatest { cfg ->
-                    if (cfg == null) _state.value = ObdState() else maintain(cfg)
+                    when {
+                        cfg == null -> _state.value = ObdState()
+                        demoFeed != null -> demoFeed.collect { _state.value = ObdState(ObdStatus.Connected, it, System.currentTimeMillis()) }
+                        else -> maintain(cfg)
+                    }
                 }
         }
     }

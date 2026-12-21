@@ -3,7 +3,6 @@ package com.antigravity.nimilauncher.ui
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
@@ -44,16 +43,16 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
 
     private val app = application as App
     private val auth = app.spotifyAuth
-    private val api = app.spotifyApi
+    private val source = app.spotify
 
-    private val _state = MutableStateFlow(SpotifyState(configured = auth.isConfigured, installed = isInstalled()))
+    private val _state = MutableStateFlow(SpotifyState(configured = source.isConfigured, installed = source.isAppInstalled()))
     val state: StateFlow<SpotifyState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
-            auth.signedIn.collect { signedIn ->
+            source.signedIn.collect { signedIn ->
                 _state.update { it.copy(signedIn = signedIn) }
                 if (signedIn) loadLibrary() else _state.update { it.copy(library = emptyList(), results = emptyList()) }
             }
@@ -62,7 +61,7 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
 
     /** Re-checks whether the Spotify app is installed; call when the screen resumes. */
     fun refreshInstalled() {
-        _state.update { it.copy(installed = isInstalled()) }
+        _state.update { it.copy(installed = source.isAppInstalled()) }
     }
 
     fun openPage(page: SpotifyPage) {
@@ -72,7 +71,7 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
 
     /** Opens the Spotify consent page in a Custom Tab; the redirect returns to the launcher activity. */
     fun signIn() {
-        if (!auth.isConfigured) return
+        if (!source.isConfigured) return
         viewModelScope.launch {
             val uri = auth.beginAuthorization()
             val tab = CustomTabsIntent.Builder().build()
@@ -93,7 +92,7 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
     fun loadLibrary() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = false) }
-            val library = api.library()
+            val library = source.library()
             _state.update {
                 if (library == null) {
                     it.copy(loading = false, error = it.library.isEmpty())
@@ -116,7 +115,7 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             _state.update { it.copy(searching = true, error = false) }
-            val found = api.search(query.trim())
+            val found = source.search(query.trim())
             _state.update {
                 it.copy(searching = false, error = found == null, results = found?.all.orEmpty())
             }
@@ -126,7 +125,7 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
     /** Starts [item] through the Web API, falling back to the Spotify app when the API cannot play it. */
     fun play(item: SpotifyItem) {
         viewModelScope.launch {
-            when (api.play(item)) {
+            when (source.play(item)) {
                 PlayOutcome.STARTED -> Unit
                 PlayOutcome.USE_APP -> openInSpotify(item)
                 PlayOutcome.SIGNED_OUT -> toast(R.string.spotify_session_expired)
@@ -155,13 +154,6 @@ class SpotifyViewModel(application: Application) : AndroidViewModel(application)
         } catch (_: ActivityNotFoundException) {
             toast(R.string.spotify_not_installed)
         }
-    }
-
-    private fun isInstalled(): Boolean = try {
-        app.packageManager.getPackageInfo(SPOTIFY_PACKAGE, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
     }
 
     private fun toast(resId: Int) = Toast.makeText(app, resId, Toast.LENGTH_LONG).show()

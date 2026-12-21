@@ -26,6 +26,9 @@ val mapsApiKey: String =
 val spotifyClientId: String =
     (localProps.getProperty("SPOTIFY_CLIENT_ID") ?: System.getenv("SPOTIFY_CLIENT_ID") ?: "").trim()
 
+// Demo builds (-PdemoMode=true) swap network-only sources (Spotify, OBD) for offline fakes. Debug builds only.
+val demoMode: Boolean = findProperty("demoMode") == "true"
+
 val hasReleaseKeystore: Boolean = rootProject.file("keystore.properties").exists()
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -70,7 +73,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "DEMO_MODE", demoMode.toString())
+        }
         release {
+            // Never ship demo data, even when -PdemoMode=true is passed.
+            buildConfigField("boolean", "DEMO_MODE", "false")
             if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true

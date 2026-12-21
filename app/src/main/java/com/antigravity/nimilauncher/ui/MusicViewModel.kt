@@ -10,10 +10,12 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.antigravity.nimilauncher.App
 import com.antigravity.nimilauncher.data.MediaSessionRepository
 import com.antigravity.nimilauncher.data.MediaState
 import com.antigravity.nimilauncher.data.MusicRepository
 import com.antigravity.nimilauncher.data.Track
+import com.antigravity.nimilauncher.data.spotify.SpotifyDataSource
 import com.antigravity.nimilauncher.data.radio.RadioStation
 import com.antigravity.nimilauncher.service.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
@@ -29,7 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Package name of the Spotify app, whose media session feeds the Spotify source. */
-const val SPOTIFY_PACKAGE = "com.spotify.music"
+const val SPOTIFY_PACKAGE = SpotifyDataSource.SPOTIFY_PACKAGE
 
 /** Prefix that tells radio queue items apart from local tracks (whose ids are numeric). */
 private const val RADIO_ID_PREFIX = "radio:"
@@ -72,7 +74,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Spotify's own media session (title, art, transport); empty until notification access is granted. */
     val spotify: StateFlow<MediaState> = mediaTick
-        .flatMapLatest { mediaRepo.state(SPOTIFY_PACKAGE) }
+        .flatMapLatest { mediaRepo.state((application as App).spotify.mediaPackage) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MediaState(mediaRepo.hasAccess()))
 
     private var controllerFuture: ListenableFuture<MediaController>? = null

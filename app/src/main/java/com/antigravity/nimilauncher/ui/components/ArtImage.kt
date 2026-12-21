@@ -151,6 +151,17 @@ object ArtLoader {
     )
 }
 
+/** Where a `String` artwork model is loaded from. */
+internal enum class ArtSource { WEB, LOCAL, NONE }
+
+/** Accepts only `http(s)` (web) and `file:` / `content:` (local) strings; blank or any other scheme is [ArtSource.NONE]. */
+internal fun artSourceOf(model: String): ArtSource =
+    when (model.trim().substringBefore(':', missingDelimiterValue = "").lowercase()) {
+        "http", "https" -> ArtSource.WEB
+        "file", "content" -> ArtSource.LOCAL
+        else -> ArtSource.NONE
+    }
+
 /** Resolves artwork [model] (web URL `String`, `Uri` or `ImageBitmap`) to a bitmap; null while loading or on failure. */
 @Composable
 fun rememberArtBitmap(model: Any?): State<ImageBitmap?> {
@@ -166,7 +177,11 @@ fun rememberArtBitmap(model: Any?): State<ImageBitmap?> {
     ) {
         value = when (model) {
             is ImageBitmap -> model
-            is String -> if (model.startsWith("http")) ArtLoader.loadUrl(model) else null
+            is String -> when (artSourceOf(model)) {
+                ArtSource.WEB -> ArtLoader.loadUrl(model.trim())
+                ArtSource.LOCAL -> ArtLoader.loadContent(context, Uri.parse(model.trim()))
+                ArtSource.NONE -> null
+            }
             is Uri -> if (model.scheme == "http" || model.scheme == "https") {
                 ArtLoader.loadUrl(model.toString())
             } else {

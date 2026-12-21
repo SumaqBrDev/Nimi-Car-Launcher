@@ -8,7 +8,10 @@ import com.antigravity.nimilauncher.data.AuthRepository
 import com.antigravity.nimilauncher.data.NavUsageRepository
 import com.antigravity.nimilauncher.data.SettingsRepository
 import com.antigravity.nimilauncher.data.obd.ObdRepository
+import com.antigravity.nimilauncher.data.demo.DemoObdFeed
+import com.antigravity.nimilauncher.data.demo.DemoSpotifySource
 import com.antigravity.nimilauncher.data.spotify.SpotifyApi
+import com.antigravity.nimilauncher.data.spotify.SpotifyDataSource
 import com.antigravity.nimilauncher.data.spotify.SpotifyAuth
 import com.antigravity.nimilauncher.navigation.NavController
 import com.antigravity.nimilauncher.navigation.PlacesRepository
@@ -33,7 +36,7 @@ class App : Application() {
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
 
     /** Owner of the optional OBD-II link; idle (and Bluetooth untouched) until the user enables it. */
-    val obd: ObdRepository by lazy { ObdRepository(this, settings, appScope) }
+    val obd: ObdRepository by lazy { ObdRepository(this, settings, appScope, DemoObdFeed.readings().takeIf { BuildConfig.DEMO_MODE }) }
 
     /** Owner of the Google Navigator; keeps guidance alive across launcher tabs. */
     val navigation: NavController by lazy { NavController(this, appScope, navUsage) }
@@ -51,7 +54,10 @@ class App : Application() {
     val spotifyAuth: SpotifyAuth by lazy { SpotifyAuth(this) }
 
     /** Spotify Web API client for library browsing and playback requests. */
-    val spotifyApi: SpotifyApi by lazy { SpotifyApi(spotifyAuth) }
+    val spotifyApi: SpotifyApi by lazy { SpotifyApi(spotifyAuth, this) }
+
+    /** Music backend for the Spotify pane: the Web API, or an offline fake in demo builds. */
+    val spotify: SpotifyDataSource by lazy { if (BuildConfig.DEMO_MODE) DemoSpotifySource(this) else spotifyApi }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))

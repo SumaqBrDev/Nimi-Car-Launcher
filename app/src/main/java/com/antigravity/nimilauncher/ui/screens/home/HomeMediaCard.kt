@@ -57,6 +57,7 @@ import com.antigravity.nimilauncher.ui.components.AudioVisualizer
 import com.antigravity.nimilauncher.ui.components.AutoCard
 import com.antigravity.nimilauncher.ui.components.GrantPrompt
 import com.antigravity.nimilauncher.ui.SPOTIFY_PACKAGE
+import com.antigravity.nimilauncher.ui.screens.music.installedLabel
 import com.antigravity.nimilauncher.ui.components.RoundIconButton
 import com.antigravity.nimilauncher.ui.components.rememberArtBitmap
 import com.antigravity.nimilauncher.ui.components.rememberArtTint
@@ -168,7 +169,7 @@ private fun PlayingContent(
                     maxLines = 1,
                 )
                 Text(
-                    text = source?.label ?: now.packageName,
+                    text = source?.label ?: installedLabel(context, now.packageName),
                     color = colors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,

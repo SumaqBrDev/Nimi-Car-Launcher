@@ -1,7 +1,10 @@
 package com.antigravity.nimilauncher.data.spotify
 
+import android.content.Context
+import android.content.pm.PackageManager
 import com.antigravity.nimilauncher.data.HttpJson
 import com.antigravity.nimilauncher.data.HttpResult
+import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -47,10 +50,23 @@ enum class PlayOutcome {
 }
 
 /** Thin Spotify Web API client built on [SpotifyAuth] bearer tokens. */
-class SpotifyApi(private val auth: SpotifyAuth) {
+class SpotifyApi(private val auth: SpotifyAuth, private val context: Context) : SpotifyDataSource {
+
+    override val isConfigured: Boolean get() = auth.isConfigured
+
+    override val signedIn: Flow<Boolean> get() = auth.signedIn
+
+    override val mediaPackage: String = SpotifyDataSource.SPOTIFY_PACKAGE
+
+    override fun isAppInstalled(): Boolean = try {
+        context.packageManager.getPackageInfo(SpotifyDataSource.SPOTIFY_PACKAGE, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
 
     /** Loads playlists and saved albums, or null when signed out or the network failed. */
-    suspend fun library(): SpotifyLibrary? {
+    override suspend fun library(): SpotifyLibrary? {
         val playlists = get("/me/playlists?limit=$PAGE") ?: return null
         val albums = get("/me/albums?limit=$PAGE")
         return SpotifyLibrary(
@@ -60,7 +76,7 @@ class SpotifyApi(private val auth: SpotifyAuth) {
     }
 
     /** Searches playlists, albums and tracks for [query]. */
-    suspend fun search(query: String): SpotifySearchResults? {
+    override suspend fun search(query: String): SpotifySearchResults? {
         val json = get("/search?type=playlist,album,track&limit=$SEARCH_PAGE&q=${HttpJson.encode(query)}") ?: return null
         return SpotifySearchResults(
             playlists = json.optJSONObject("playlists")?.items().orEmpty().mapNotNull { parsePlaylist(it) },
@@ -73,7 +89,7 @@ class SpotifyApi(private val auth: SpotifyAuth) {
      * Starts [item] on the active device, or on the first phone/other device when none is active.
      * Liked Songs plays the most recent saved tracks as a queue of URIs.
      */
-    suspend fun play(item: SpotifyItem): PlayOutcome {
+    override suspend fun play(item: SpotifyItem): PlayOutcome {
         val body = when (item.kind) {
             SpotifyKind.LIKED -> {
                 val uris = get("/me/tracks?limit=$LIKED_QUEUE")?.items().orEmpty()
