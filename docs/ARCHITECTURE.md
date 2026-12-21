@@ -1,7 +1,5 @@
 # Architecture
 
-> **In development:** the optional account feature (Google sign-in through Firebase Auth, the Cloud Firestore monthly navigation counter, and PostHog user identification and the `nav_destination_requested` event) is being built and its code is not yet in this repository. Everything marked *(in development)* below describes that planned design.
-
 Nimi Car Launcher is a single-module Android application (`:app`) written in Kotlin with Jetpack Compose. It is a single-activity launcher: one `MainActivity`, one Compose tree, a set of `ViewModel`s exposing `StateFlow`, and a small number of app-scoped singletons owned by the `Application` class.
 
 Related documents: [FUNCTIONAL_SPEC.md](FUNCTIONAL_SPEC.md), [TECH_STACK.md](TECH_STACK.md).
@@ -38,8 +36,8 @@ flowchart TB
         SET["SettingsRepository"]
         NAV["NavController"]
         OBD["ObdRepository"]
-        AUTH["AuthRepository (in development)"]
-        USAGE["NavUsageRepository (in development)"]
+        AUTH["AuthRepository"]
+        USAGE["NavUsageRepository"]
         PLC["PlacesRepository"]
         SPA["SpotifyAuth / SpotifyApi"]
         SCOPE["appScope"]
@@ -68,7 +66,7 @@ flowchart TB
         RB["Radio Browser"]
         OM["Open-Meteo"]
         IPG["ipapi.co / ipwho.is"]
-        FB["Firebase Auth + Firestore (in development)"]
+        FB["Firebase Auth + Firestore"]
         PH["PostHog"]
         OS["Android: LocationManager, MediaSession,<br/>Bluetooth, MediaStore, Contacts"]
     end
@@ -117,7 +115,7 @@ flowchart TB
 - `appScope`: `CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler)`. Uncaught exceptions in its children are logged instead of crashing the process.
 - Lazily created singletons: `settings`, `obd`, `navigation`, `auth`, `navUsage`, `places`, `spotifyAuth`, `spotifyApi`. Lazy initialisation keeps cold start cheap and ensures that Bluetooth, Places and Firebase are untouched until used.
 - `attachBaseContext` wraps the context with the user's chosen language (`AppLocale`), read synchronously from a `SharedPreferences` mirror because DataStore is asynchronous.
-- `onCreate` starts PostHog (only if a key was configured at build time) and *(in development)* `auth.start()`, which mirrors the Firebase session into a `StateFlow`.
+- `onCreate` starts PostHog (only if a key was configured at build time) and `auth.start()`, which mirrors the Firebase session into a `StateFlow`.
 
 `MainActivity` is the only activity. It creates `LauncherViewModel` and `DashboardViewModel`, calls `setContent { LauncherApp(...) }`, handles the Spotify redirect (`nimilauncher://spotify-callback`), reacts to language and orientation changes, and on `onResume` refreshes permission-dependent state, syncs the overlay service and runs `AutoStart` when the device booted recently.
 
@@ -137,8 +135,8 @@ State flows one way: repositories and singletons expose `Flow` / `StateFlow`; vi
 | `MapNavViewModel` | Activity | Search query, result panel, transient messages for the map |
 | `NavController` | Process | `NavUiState` (status, destination, manoeuvre, remaining distance / time, mute, error) |
 | `ObdRepository` | Process | `ObdState`, `ObdScanState` |
-| `AuthRepository` *(in development)* | Process | `user: StateFlow<AccountUser?>` |
-| `NavUsageRepository` *(in development)* | Process | `monthCount: StateFlow<Int>` |
+| `AuthRepository` | Process | `user: StateFlow<AccountUser?>` |
+| `NavUsageRepository` | Process | `monthCount: StateFlow<Int>` |
 
 Patterns used:
 
@@ -189,8 +187,8 @@ Only one Google `NavigationView` may exist. `MapHost` (obtained per activity) cr
 | Open-Meteo | `WeatherRepository` | `https://api.open-meteo.com/v1/forecast` with `temperature_2m`, `weather_code`, `is_day`; keyless; 8 s timeouts |
 | IP geolocation | `IpGeolocator` | `https://ipapi.co/json/`, then `https://ipwho.is/`; returns latitude, longitude and country code; used as the last location source and to seed the radio country |
 | Reverse geocoding | `CityRepository` | Platform `Geocoder`; returns null when no backend exists or offline |
-| Google sign-in and Firebase *(in development)* | `AuthRepository`, `NavUsageRepository` | See section 7.3 |
-| PostHog | `App.initAnalytics`, `AuthRepository`, `NavController` | Started only with a non-empty key. *(In development:)* identity as the opaque Firebase uid and one custom event, `nav_destination_requested` |
+| Google sign-in and Firebase | `AuthRepository`, `NavUsageRepository` | See section 7.3 |
+| PostHog | `App.initAnalytics`, `AuthRepository`, `NavController` | Started only with a non-empty key. identity as the opaque Firebase uid and one custom event, `nav_destination_requested` |
 | OBD-II | `ObdRepository`, `Elm327Client`, transports | Bluetooth Classic SPP or BLE UART; see section 7.4 |
 | Android system services | `LocationManager`, `SensorManager`, `MediaSessionManager`, `MediaStore`, `ContactsContract`, `CallLog`, `BluetoothManager`, `ConnectivityManager`, `WindowManager`, `PackageManager` | Accessed from the data layer and services |
 
@@ -211,7 +209,7 @@ sequenceDiagram
     participant NC as NavController
     participant SDK as Navigation SDK
     participant NIS as NavInfoService
-    participant NU as NavUsageRepository (in development)
+    participant NU as NavUsageRepository
 
     User->>DP: Types 3+ characters
     DP->>PR: autocomplete(query, sessionToken, near)
@@ -234,7 +232,7 @@ sequenceDiagram
     SDK-->>NC: Navigator ready
     NC->>SDK: setDestination(waypoint, routing options) (30 s timeout)
     SDK-->>NC: RouteStatus
-    NC->>NU: recordBillableDestination (in development)
+    NC->>NU: recordBillableDestination
     alt RouteStatus.OK
         NC->>SDK: setAudioGuidance, startGuidance
         NC->>SDK: registerServiceForNavUpdates(NavInfoService)
@@ -253,7 +251,7 @@ sequenceDiagram
 Design notes:
 
 - `NavController` is created in `App`, not in a composable, so guidance survives tab changes and activity recreation. A `generation` counter invalidates callbacks from an older `start()` or `stop()`.
-- *(In development)* Billing is counted on the Google response, not on user intent, and is wrapped so a Firestore failure never affects navigation.
+- Billing is counted on the Google response, not on user intent, and is wrapped so a Firestore failure never affects navigation.
 - Without a Maps key, `NavigationScreen` and `HomeScreen` use the external panel and `Context.navigateTo(...)` (intent to Google Maps, Waze or a `geo:` handler) instead of this flow.
 
 ### 7.2 Spotify authorisation (PKCE)
@@ -290,7 +288,7 @@ sequenceDiagram
 
 Only an `invalid_grant` answer signs the user out; network failures keep the stored session.
 
-### 7.3 Sign-in and usage counting (in development)
+### 7.3 Sign-in and usage counting
 
 `AuthRepository` is inert when the build has no Firebase configuration (`FirebaseApp.getApps(context)` is empty). When active:
 
@@ -313,8 +311,8 @@ All persistence is local; there is no Room database.
 | `spotify_auth` | Preferences DataStore | Access token, refresh token, expiry, pending PKCE verifier and state |
 | `radio_library` | Preferences DataStore | Liked and recent stations as JSON |
 | App language mirror | `SharedPreferences` | The language, readable synchronously in `attachBaseContext` |
-| Firestore `navUsage/{uid}` *(in development)* | Cloud Firestore (optional) | Monthly count of billable navigation destinations |
-| Firebase Auth session *(in development)* | Firebase SDK (optional) | Google account session |
+| Firestore `navUsage/{uid}` | Cloud Firestore (optional) | Monthly count of billable navigation destinations |
+| Firebase Auth session | Firebase SDK (optional) | Google account session |
 
 Settings are exposed as one immutable `LauncherSettings` data class mapped from `Preferences`. Enum values are stored by name and decoded with a fallback default, so removed or renamed values never crash. `allowBackup` is `false` in the manifest.
 
@@ -328,7 +326,8 @@ Single module, two build types (`debug` default, `release`). There are no produc
 | `BuildConfig` fields | `MAPS_API_KEY`, `SPOTIFY_CLIENT_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, read at runtime by `MapsConfig`, `SpotifyAuth` and `App` |
 | Manifest placeholder | `${MAPS_API_KEY}` is injected into `com.google.android.geo.API_KEY` |
 | Blank Maps key | Build succeeds; `MapsConfig.hasKey` is false, so Places is never initialised and navigation falls back to external apps |
-| `google-services.json` (git-ignored) *(in development)* | The Google Services plugin is applied only if `app/google-services.json` exists. Without it the app builds and the account features stay inactive |
+| `google-services.json` (git-ignored) | The Google Services plugin is applied only if `app/google-services.json` exists. Without it the app builds and the account features stay inactive |
+| `-PdemoMode=true` | Debug builds only. Sets `BuildConfig.DEMO_MODE`, which swaps Spotify and OBD for offline fakes in `data/demo/`. The value must be exactly `true`; release builds always have it `false` |
 | `-PemulatorAbi` | By default only `arm64-v8a` and `armeabi-v7a` native libraries are packaged (head units are ARM, and this drops the Navigation SDK's x86 libraries). With `-PemulatorAbi` the `x86` and `x86_64` ABIs are added for emulator testing |
 | `keystore.properties` (git-ignored) | When present at the project root, the `release` signing config reads `storeFile`, `storePassword`, `keyAlias`, `keyPassword` from it. When missing, `assembleRelease` still works and yields an unsigned APK |
 | Release type | `isMinifyEnabled = true`, `isShrinkResources = true`, default optimized ProGuard file plus `proguard-rules.pro` (keeps the `service` package). The Navigation SDK ships consumer R8 rules |

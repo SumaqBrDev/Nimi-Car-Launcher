@@ -4,6 +4,15 @@ All notable changes to Nimi Car Launcher are documented in this file.
 
 The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions before 1.0.0 are development pre-releases, grouped by the day they were built.
 
+## [Unreleased]
+
+### Added
+- Optional Google sign-in (Firebase Auth) with a monthly count of billable navigation destinations in Cloud Firestore; hidden when the build has no Firebase configuration.
+- Debug-only demo mode (`-PdemoMode=true`) with offline mock Spotify and OBD data.
+
+### Changed
+- Classic 2 home layout always shows the gauge cards, road view and engine card.
+
 ## [1.0.0] - 2026-11-30
 
 First public release, published as open source under a dual license.

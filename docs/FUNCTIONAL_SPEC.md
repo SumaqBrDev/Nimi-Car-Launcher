@@ -1,7 +1,5 @@
 # Functional Specification
 
-> **In development:** the optional account feature (Google sign-in through Firebase Auth, the Cloud Firestore monthly navigation counter, and PostHog user identification and the `nav_destination_requested` event) is being built and its code is not yet in this repository. Everything marked *(in development)* below describes that planned design.
-
 Nimi Car Launcher (`com.antigravity.nimilauncher`) is a home-screen replacement for Android car head units. This document describes what the application does, grouped by screen and module, and which inputs, permissions and fallbacks each feature relies on. Every statement is derived from the source code at the time of writing.
 
 Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [TECH_STACK.md](TECH_STACK.md), [screenshots index](screenshots/INDEX.md).
@@ -160,9 +158,9 @@ Errors surfaced to the user: terms declined, not authorised (key rejected), no n
 
 Workarounds > Diagnostics (for head units that hide system pages) shows Play services status, location permission, system location state, providers, last fix, Navigator initialisation result and Google terms state, with shortcuts to the location settings and to show the terms again.
 
-### 5.4 Navigation account and usage counter (in development)
+### 5.4 Navigation account and usage counter
 
-When the build includes a Firebase configuration, Settings > General > Account offers **Sign in with Google** (Credential Manager). Signed-in users see their email and the count of billable navigation destinations for the current UTC month. A destination is counted when Google processed the route request (route found or no route found). Counting is informational only and never blocks navigation. Without Firebase configuration the sign-in button reports "Sign-in is not available in this build". Signing in is not required for any other feature.
+When the build includes a Firebase configuration, Settings > General > Account offers **Sign in with Google** (Credential Manager). Signed-in users see their email and the count of billable navigation destinations for the current UTC month. A destination is counted when Google processed the route request (route found or no route found). Counting is informational only and never blocks navigation. Without Firebase configuration the Account section is hidden. Signing in is not required for any other feature.
 
 ## 6. Music
 
@@ -274,7 +272,7 @@ Seven categories (`SettingsCategory`):
 
 | Category | Contents |
 | --- | --- |
-| General | Set as default launcher (system home chooser), Account (Google sign-in, section 5.4, in development), language, speed / distance / temperature units, time format, screen orientation, keep screen on, brightness slider (needs `WRITE_SETTINGS`) |
+| General | Set as default launcher (system home chooser), Account (Google sign-in, section 5.4), language, speed / distance / temperature units, time format, screen orientation, keep screen on, brightness slider (needs `WRITE_SETTINGS`) |
 | Appearance | Home layout, themes (light and dark slots), accent, card style, trip card, main panel position, starfield, status strip, Restore original design |
 | Navigation | Engine, Home and Work addresses, avoid tolls, avoid highways, show traffic, show speed limit, key-missing notice |
 | Apps | Floating button mode, pinned apps, open-at-start apps |
@@ -294,7 +292,7 @@ The permissions panel shows the status that applies to the running Android versi
 
 ## 15. Analytics
 
-PostHog is initialised only when a key is configured at build time; with an empty key the SDK is never started. *(In development:)* when a user signs in, only the opaque Firebase uid is sent as identity (never the email). The only custom event in the code is `nav_destination_requested` (status and whether it is billable).
+PostHog is initialised only when a key is configured at build time; with an empty key the SDK is never started. when a user signs in, only the opaque Firebase uid is sent as identity (never the email). The only custom event in the code is `nav_destination_requested` (status and whether it is billable).
 
 ## 16. Permissions
 

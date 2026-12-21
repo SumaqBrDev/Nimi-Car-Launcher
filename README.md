@@ -21,7 +21,7 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 - **Floating button**: a draggable round button over other apps (press and hold to drag, tap to return to the launcher) and an optional floating speedometer. Settings > Floating button: Off, Home button or Speed + home.
 - The 36 dp status strip (clock, GPS, Bluetooth, network) is optional and off by default; the same info is in Settings > Status.
 
-- **Account (in development)**: optional Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the account section reports that sign-in is not available. Nothing else in the app requires an account. The code is not yet in this repository.
+- **Account (optional)**: Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the Account section is hidden. Nothing else in the app requires an account.
 
 ## Documentation
 
@@ -180,6 +180,7 @@ The build succeeds and the app never crashes. The map page and the Navigate scre
 
 - The Navigation SDK manifest adds `ACCESS_BACKGROUND_LOCATION`, `READ_GSERVICES` and related permissions; the launcher never requests background location at runtime.
 - `defaultConfig` keeps only `arm64-v8a` and `armeabi-v7a` (head units are ARM), which drops the SDK's x86 native libraries. Pass `-PemulatorAbi` to Gradle (for example `./gradlew assembleDebug -PemulatorAbi`) to also package the `x86` and `x86_64` libraries for an emulator.
+- Pass `-PdemoMode=true` to a debug build (for example `./gradlew assembleDebug -PdemoMode=true`) to use offline mock Spotify and OBD data for demos and screenshots. Release builds ignore the flag.
 - Release builds rely on the SDK's embedded consumer R8 rules. The default `proguard-android-optimize.txt` already satisfies its requirement of not merging classes.
 
 ## Structure
@@ -194,7 +195,7 @@ app/src/main/java/com/antigravity/nimilauncher/
   navigation/ Navigation SDK controller, map host, Places client, turn-by-turn service
 ```
 
-Data also includes `data/obd/` (ELM327 client and Bluetooth transports). `AuthRepository` / `NavUsageRepository` for the optional account are in development and not yet in this repository. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full package map.
+Data also includes `data/obd/` (ELM327 client and Bluetooth transports). `AuthRepository` and `NavUsageRepository` implement the optional account. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full package map.
 
 ## Notes
 

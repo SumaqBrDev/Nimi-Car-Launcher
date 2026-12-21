@@ -1,7 +1,5 @@
 # Technology Stack
 
-> **In development:** the optional account feature (Google sign-in through Firebase Auth, the Cloud Firestore monthly navigation counter, and PostHog user identification and the `nav_destination_requested` event) is being built and its code is not yet in this repository. Everything marked *(in development)* below describes that planned design.
-
 Versions below are taken from `gradle/libs.versions.toml`, `app/build.gradle.kts`, `build.gradle.kts` and the Gradle wrapper.
 
 Related documents: [FUNCTIONAL_SPEC.md](FUNCTIONAL_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -16,7 +14,7 @@ Related documents: [FUNCTIONAL_SPEC.md](FUNCTIONAL_SPEC.md), [ARCHITECTURE.md](A
 | Core library desugaring | Enabled (`desugar_jdk_libs_nio` 2.1.5) | Required by the Navigation SDK; also provides `java.time` on older Android versions |
 | Android Gradle Plugin | 8.13.2 | |
 | Gradle | 8.13 | From `gradle-wrapper.properties` |
-| Google Services plugin *(in development)* | 4.4.4 | Applied only when `app/google-services.json` exists |
+| Google Services plugin | 4.4.4 | Applied only when `app/google-services.json` exists |
 | `compileSdk` / `targetSdk` | 36 / 36 | |
 | `minSdk` | 29 (Android 10) | One APK covers Android 10 through 16 |
 | `applicationId` / `namespace` | `com.antigravity.nimilauncher` | |
@@ -66,21 +64,21 @@ All libraries are declared in the version catalog `gradle/libs.versions.toml` an
 | Library | Version | Why it is used |
 | --- | --- | --- |
 | `kotlinx-coroutines-android` | 1.10.2 | Coroutines, `Flow` and `StateFlow` across every layer; `Dispatchers.Main` |
-| `kotlinx-coroutines-play-services` *(in development)* | 1.10.2 | `Task.await()` for Firebase calls |
+| `kotlinx-coroutines-play-services` | 1.10.2 | `Task.await()` for Firebase calls |
 
-### 2.4 Google Play services, Maps and Firebase (Firebase and Credential Manager rows: in development)
+### 2.4 Google Play services, Maps and Firebase
 
 | Library | Version | Why it is used |
 | --- | --- | --- |
 | `com.google.android.gms:play-services-location` | 21.3.0 | Fused location provider, one source of the location ranking |
 | `com.google.android.libraries.navigation:navigation` | 7.9.1 | Built-in map and turn-by-turn guidance (bundles the Maps SDK, so `play-services-maps` is excluded) |
 | `com.google.android.libraries.places:places` | 6.1.0 | Places API (New): autocomplete, details, nearby and text search |
-| `com.google.firebase:firebase-bom` *(in development)* | 35.2.0 | Aligns Firebase artifact versions |
-| `firebase-auth` *(in development)* | via BOM | Firebase session for the signed-in Google account |
-| `firebase-firestore` *(in development)* | via BOM | Per-user monthly navigation destination counter |
-| `androidx.credentials:credentials` *(in development)* | 1.6.0 | Credential Manager API |
-| `androidx.credentials:credentials-play-services-auth` *(in development)* | 1.6.0 | Credential Manager provider backed by Play services |
-| `com.google.android.libraries.identity.googleid:googleid` *(in development)* | 1.2.1 | "Sign in with Google" option and ID token parsing |
+| `com.google.firebase:firebase-bom` | 35.2.0 | Aligns Firebase artifact versions |
+| `firebase-auth` | via BOM | Firebase session for the signed-in Google account |
+| `firebase-firestore` | via BOM | Per-user monthly navigation destination counter |
+| `androidx.credentials:credentials` | 1.6.0 | Credential Manager API |
+| `androidx.credentials:credentials-play-services-auth` | 1.6.0 | Credential Manager provider backed by Play services |
+| `com.google.android.libraries.identity.googleid:googleid` | 1.2.1 | "Sign in with Google" option and ID token parsing |
 
 ### 2.5 Analytics and build-time support
 
@@ -103,8 +101,8 @@ Not used (verified in `app/build.gradle.kts`): no dependency injection framework
 | Radio Browser | Internet radio directory | None; identifies with the `NimiLauncher/1.0` user agent | `all.api.radio-browser.info` (mirror discovery), `de1.api.radio-browser.info` fallback |
 | Open-Meteo | Current weather | None | `api.open-meteo.com/v1/forecast` |
 | ipapi.co, ipwho.is | IP geolocation fallback and radio country | None | `ipapi.co/json/`, then `ipwho.is/` |
-| Firebase Authentication *(in development)* | Google sign-in session | Firebase project configuration (`google-services.json`) | Firebase SDK |
-| Cloud Firestore *(in development)* | `navUsage/{uid}` monthly counter | Firebase Auth user; access enforced by `firestore.rules` | Firebase SDK; `firebase.json` targets the default database |
+| Firebase Authentication | Google sign-in session | Firebase project configuration (`google-services.json`) | Firebase SDK |
+| Cloud Firestore | `navUsage/{uid}` monthly counter | Firebase Auth user; access enforced by `firestore.rules` | Firebase SDK; `firebase.json` targets the default database |
 | PostHog | Product analytics | Project API key from `local.properties` | `posthog.host` (default `https://us.i.posthog.com`) |
 | Google (web) | Default page and search in the in-app browser | None | `https://www.google.com/` |
 
@@ -117,9 +115,9 @@ Nothing secret is stored in the repository, in `BuildConfig` defaults or in this
 | Maps / Navigation / Places API key | `MAPS_API_KEY` in `local.properties`, else the `MAPS_API_KEY` environment variable | Manifest placeholder (`com.google.android.geo.API_KEY`) and `BuildConfig.MAPS_API_KEY` | Build succeeds; the app shows a "key missing" notice and uses external navigation apps |
 | Spotify client id | `SPOTIFY_CLIENT_ID` in `local.properties`, else the environment variable | `BuildConfig.SPOTIFY_CLIENT_ID` | Spotify browsing is disabled; media-session controls still work |
 | PostHog key and host | `posthog.apiKey`, `posthog.host` in `local.properties` | `BuildConfig.POSTHOG_API_KEY`, `POSTHOG_HOST` | Analytics SDK is never started |
-| Firebase configuration *(in development)* | `app/google-services.json` (git-ignored) | Google Services plugin, applied only if the file exists | Account and usage features are inactive; sign-in reports "not available in this build" |
+| Firebase configuration | `app/google-services.json` (git-ignored) | Google Services plugin, applied only if the file exists | Account and usage features are inactive; the Account section is hidden |
 | Release signing | `keystore.properties` in the project root plus a keystore file outside the repository | `signingConfigs.release` reads `storeFile`, `storePassword`, `keyAlias`, `keyPassword` | `assembleRelease` produces an unsigned APK |
-| Firebase CLI project binding *(in development)* | `.firebaserc` in the project root | Used only by the Firebase CLI to deploy `firestore.rules`; contents are not reproduced here | Not needed to build the app |
+| Firebase CLI project binding | `.firebaserc` in the project root | Used only by the Firebase CLI to deploy `firestore.rules`; contents are not reproduced here | Not needed to build the app |
 
 Rules followed:
 
@@ -137,7 +135,7 @@ Rules followed:
 | Android SDK | `platforms;android-36`, `build-tools;36.0.0`, platform tools (`adb`) |
 | Android emulator | Testing with `-PemulatorAbi` so x86 native libraries are packaged |
 | `keytool` | Creating the release keystore |
-| Firebase CLI *(in development)* | Deploying `firestore.rules` and indexes (`firebase.json`, `firestore.indexes.json`) |
+| Firebase CLI | Deploying `firestore.rules` and indexes (`firebase.json`, `firestore.indexes.json`) |
 | Git | Source control; `CHANGELOG.md` follows Keep a Changelog and Semantic Versioning |
 
 ## 6. Licensing
