@@ -208,11 +208,18 @@ private fun DashboardPage(launcher: LauncherViewModel, dashboard: DashboardViewM
         }
     }
     // Classic 1 is the untouched original dashboard: standard cards, trip computer, no engine or maintenance card.
+    // Classic 2 has its own fixed look: gauges, road view and the engine card, regardless of those settings.
     val original = settings.homeLayout == HomeLayout.ORIGINAL
-    val cardStyle = if (original) CardStyle.STANDARD else settings.cardStyle
+    val classic2 = settings.homeLayout == HomeLayout.CLASSIC
+    val cardStyle = when {
+        original -> CardStyle.STANDARD
+        classic2 -> CardStyle.GAUGE
+        else -> settings.cardStyle
+    }
+    val roadView = classic2 || (!original && settings.tripCardMode == TripCardMode.ROAD_VIEW)
     val clock: @Composable (Modifier) -> Unit = { m -> ClockCard(settings.timeFormat, cardStyle, m) }
     val tripCard: @Composable (Modifier) -> Unit = { m ->
-        if (!original && settings.tripCardMode == TripCardMode.ROAD_VIEW) {
+        if (roadView) {
             RoadViewCard(
                 speedMps = speedMps,
                 speedUnit = settings.speedUnit,
@@ -240,7 +247,7 @@ private fun DashboardPage(launcher: LauncherViewModel, dashboard: DashboardViewM
     val engineCard: @Composable (Modifier) -> Unit = { m ->
         EngineCard(obd, settings.temperatureUnit, m)
     }
-    val showEngine = settings.obdEnabled && !original
+    val showEngine = classic2 || (settings.obdEnabled && !original)
     val dockLayout = settings.homeLayout == HomeLayout.DOCK || settings.homeLayout == HomeLayout.RAIL
     val calendar: @Composable (Modifier) -> Unit = { m -> CalendarCard(m) }
     val weatherCard: @Composable (Modifier) -> Unit = { m -> WeatherSlot(launcher, dashboard, m) }
