@@ -212,10 +212,10 @@ fun rememberArtBitmap(model: Any?): State<ImageBitmap?> {
                 ArtSource.LOCAL -> ArtLoader.loadContent(context, Uri.parse(model.trim()))
                 ArtSource.NONE -> null
             }
-            is Uri -> if (model.scheme == "http" || model.scheme == "https") {
-                ArtLoader.loadUrl(model.toString())
-            } else {
-                ArtLoader.loadContent(context, model)
+            is Uri -> when (artSourceOf(model.toString(), demoArtDir)) {
+                ArtSource.WEB -> ArtLoader.loadUrl(model.toString())
+                ArtSource.LOCAL -> ArtLoader.loadContent(context, model)
+                ArtSource.NONE -> null
             }
             else -> null
         }
