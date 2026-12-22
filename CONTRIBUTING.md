@@ -48,7 +48,7 @@ Source lives in `app/src/main/java/com/antigravity/nimilauncher/` (`data/`, `ser
    ```
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 4. Run `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
-5. Open a **Pull Request** against `main` and fill in the template: what changed, how you tested it (device or emulator, Android version) and the CLA checkbox.
+5. Open a **Pull Request** against `main` and fill in the template: what changed, how you tested it (device or emulator, Android version). On your first PR, sign the CLA when the CLA Assistant bot asks.
 6. CI must pass. Keep PRs focused; large changes are easier to review when discussed in an issue first.
 
 Looking for something to work on? Check the issues labelled [good first issue](https://github.com/SumaqBrDev/Nimi-Car-Launcher/labels/good%20first%20issue) and [help wanted](https://github.com/SumaqBrDev/Nimi-Car-Launcher/labels/help%20wanted).
@@ -65,4 +65,6 @@ By submitting any contribution (code, documentation, fixes or suggestions) to th
 
 ### How acceptance is recorded
 
-Acceptance is recorded in the pull request itself: the PR template contains a required checkbox, "I have read and agree to the Contributor License Agreement in CONTRIBUTING.md". Checking it, as the PR author, records your agreement for every commit in that PR. The maintainer will not merge a PR where the box is unchecked. If you contribute on behalf of an employer, make sure you are authorized to grant these rights. The maintainer may later adopt an automated tool such as CLA Assistant; if so, this section will be updated.
+Signatures are collected by [CLA Assistant](https://cla-assistant.io/SumaqBrDev/Nimi-Car-Launcher). On your first pull request the bot posts a comment with a link; sign in with GitHub and accept the agreement once. The signature covers all your future contributions to this repository, and the PR status check stays pending until every commit author has signed. The text you sign is published at <https://gist.github.com/SumaqBrDev/581892e260d204cdcfe6a654744a67c1> and matches this section.
+
+If you contribute on behalf of an employer, make sure you are authorized to grant these rights. The maintainer will not merge a PR whose CLA check is not green.
