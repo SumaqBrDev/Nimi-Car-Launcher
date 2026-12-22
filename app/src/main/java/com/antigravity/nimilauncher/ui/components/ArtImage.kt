@@ -12,17 +12,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.antigravity.nimilauncher.BuildConfig
 import com.antigravity.nimilauncher.data.radio.RadioBrowserApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URISyntaxException
 import java.net.URL
 
 /** In-memory bitmap cache plus loaders for web URLs and content URIs, sized for tile artwork. */
@@ -154,18 +159,43 @@ object ArtLoader {
 /** Where a `String` artwork model is loaded from. */
 internal enum class ArtSource { WEB, LOCAL, NONE }
 
-/** Accepts only `http(s)` (web) and `file:` / `content:` (local) strings; blank or any other scheme is [ArtSource.NONE]. */
-internal fun artSourceOf(model: String): ArtSource =
-    when (model.trim().substringBefore(':', missingDelimiterValue = "").lowercase()) {
+/**
+ * Accepts `http(s)` (web), `content:` (local; media sessions publish artwork this way) and `file:`
+ * only when it resolves, after normalisation, to a file inside [allowedFileDir] (the demo art cache;
+ * null disables `file:` entirely). Blank or any other scheme is [ArtSource.NONE].
+ */
+internal fun artSourceOf(model: String, allowedFileDir: String? = null): ArtSource {
+    val trimmed = model.trim()
+    return when (trimmed.substringBefore(':', missingDelimiterValue = "").lowercase()) {
         "http", "https" -> ArtSource.WEB
-        "file", "content" -> ArtSource.LOCAL
+        "content" -> ArtSource.LOCAL
+        "file" -> if (allowedFileDir != null && isFileInside(trimmed, allowedFileDir)) ArtSource.LOCAL else ArtSource.NONE
         else -> ArtSource.NONE
     }
+}
+
+private fun isFileInside(fileUri: String, dir: String): Boolean = try {
+    val uri = URI(fileUri)
+    val path = uri.path
+    if (!uri.authority.isNullOrEmpty() || path.isNullOrEmpty()) {
+        false
+    } else {
+        val root = File(dir).canonicalFile
+        File(path).canonicalFile.path.startsWith(root.path + File.separator)
+    }
+} catch (_: URISyntaxException) {
+    false
+} catch (_: IOException) {
+    false
+}
 
 /** Resolves artwork [model] (web URL `String`, `Uri` or `ImageBitmap`) to a bitmap; null while loading or on failure. */
 @Composable
 fun rememberArtBitmap(model: Any?): State<ImageBitmap?> {
     val context = LocalContext.current
+    val demoArtDir = remember(context) {
+        if (BuildConfig.DEMO_MODE) File(context.cacheDir, "demo-art").path else null
+    }
     return produceState<ImageBitmap?>(
         initialValue = when (model) {
             is ImageBitmap -> model
@@ -177,7 +207,7 @@ fun rememberArtBitmap(model: Any?): State<ImageBitmap?> {
     ) {
         value = when (model) {
             is ImageBitmap -> model
-            is String -> when (artSourceOf(model)) {
+            is String -> when (artSourceOf(model, demoArtDir)) {
                 ArtSource.WEB -> ArtLoader.loadUrl(model.trim())
                 ArtSource.LOCAL -> ArtLoader.loadContent(context, Uri.parse(model.trim()))
                 ArtSource.NONE -> null
