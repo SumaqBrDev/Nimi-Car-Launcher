@@ -21,12 +21,13 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 - **Floating button**: a draggable round button over other apps (press and hold to drag, tap to return to the launcher) and an optional floating speedometer. Settings > Floating button: Off, Home button or Speed + home.
 - The 36 dp status strip (clock, GPS, Bluetooth, network) is optional and off by default; the same info is in Settings > Status.
 
-- **Account (optional)**: Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the Account section is hidden. Nothing else in the app requires an account.
+- **Account (optional)**: Google sign-in (Settings > General > Account) backed by Firebase Auth. Signed-in users see a monthly count of billable navigation destinations, stored in Cloud Firestore (`navUsage/{uid}`, see `firestore.rules`). It needs `app/google-services.json`, which is git-ignored; without it the build works and the Account section is hidden (see the [Firebase setup](docs/SETUP.md#2-firebase-account-optional)). Nothing else in the app requires an account.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
+| [Setup guide](docs/SETUP.md) | Build prerequisites and every optional integration: Firebase, Maps/Navigation, Spotify, PostHog, release signing |
 | [Functional specification](docs/FUNCTIONAL_SPEC.md) | Purpose, target device, every feature by screen, permissions, fallbacks and edge cases |
 | [Architecture](docs/ARCHITECTURE.md) | Layers, state management, navigation, services, integrations, persistence, build flags, diagrams |
 | [Technology stack](docs/TECH_STACK.md) | Languages, SDK levels, versions, libraries and why they are used, external APIs, secrets handling |
@@ -42,16 +43,7 @@ Captured screens are indexed in [docs/screenshots](docs/screenshots/INDEX.md).
 
 Requirements: JDK 17 (Android Studio JBR works) and the Android SDK with `platforms;android-36` and `build-tools;36.0.0`.
 
-1. Create `local.properties` in the project root (it is git-ignored):
-
-   ```properties
-   sdk.dir=C\:/Users/<you>/AppData/Local/Android/Sdk
-   posthog.apiKey=
-   MAPS_API_KEY=
-   SPOTIFY_CLIENT_ID=
-   posthog.host=https://us.i.posthog.com
-   ```
-
+1. Copy [`local.properties.example`](local.properties.example) to `local.properties` (git-ignored) and set `sdk.dir`. Every other key (Maps, Spotify, PostHog) is optional.
 2. Build the debug APK:
 
    ```bash
@@ -59,6 +51,8 @@ Requirements: JDK 17 (Android Studio JBR works) and the Android SDK with `platfo
    ```
 
    Output: `app/build/outputs/apk/debug/app-debug.apk`. Run `./gradlew lintDebug` for lint.
+
+With no keys the app still builds and runs (navigation falls back to external apps). Pass `-PdemoMode=true` for offline demo data and `-PemulatorAbi` for x86 emulators. For Maps and Navigation, Firebase sign-in, Spotify, PostHog and release signing, follow the [setup guide](docs/SETUP.md).
 
 ### Running tests
 
@@ -72,27 +66,9 @@ The same command plus `:app:assembleDebug` runs on every push and pull request t
 
 The project path contains spaces and lives under OneDrive. `org.gradle.vfs.watch=false` is set in `gradle.properties` to avoid file-watcher problems there.
 
-## PostHog analytics
+## Optional integrations
 
-The `posthog-android` SDK is included. It starts in `App.onCreate` only when `BuildConfig.POSTHOG_API_KEY` is non-empty. Both values come from `local.properties`:
-
-| Key | Default |
-| --- | --- |
-| `posthog.apiKey` | empty (analytics disabled) |
-| `posthog.host` | `https://us.i.posthog.com` |
-
-An empty key disables analytics; the app works the same. Never commit a real key.
-
-## Spotify setup
-
-Playback controls and now playing work with no setup (enable notification access for the app). Browsing your library needs a free Spotify developer app:
-
-1. Open <https://developer.spotify.com/dashboard> and create an app (any name; choose the Web API).
-2. In the app settings add the redirect URI `nimilauncher://spotify-callback`.
-3. Copy the app's **Client ID** into `local.properties` as `SPOTIFY_CLIENT_ID=<id>` and rebuild.
-4. Open Music > Spotify and tap **Connect Spotify**. The consent page opens in a Custom Tab and returns to the launcher.
-
-The sign-in uses Authorization Code with PKCE (no client secret) and the scopes `user-library-read`, `playlist-read-private`, `playlist-read-collaborative`, `user-read-playback-state`, `user-modify-playback-state` and `user-read-currently-playing`. Tapping a tile asks Spotify to play it on the active (or phone) device; without Premium or an active device the Spotify app opens on that item instead. In development mode Spotify only lets accounts you add under User Management sign in. With a blank client id the Spotify source explains these steps and still shows the media-session controls.
+PostHog analytics, Spotify library browsing, Firebase sign-in, Google Maps/Navigation/Places keys and release signing are all configured as described in [docs/SETUP.md](docs/SETUP.md). Each one is optional and disabled when its key is empty. Never commit real keys.
 
 ## Setup on the head unit
 
@@ -137,39 +113,15 @@ The Settings > Permissions panel shows the status that applies to the running ve
 
 In-app maps, place search and turn-by-turn navigation use the **Google Navigation SDK for Android 7.9.1** (it bundles the Maps SDK, so `play-services-maps` is excluded) and the **Places SDK 6.1.0** (Places API New). Navigation needs Android 7+ (the app targets API 36 as the SDK requires) and core library desugaring, both already configured.
 
-### 1. Google Cloud setup
+### Setup
 
-1. Create a Google Cloud project with billing enabled.
-2. Enable these APIs: **Navigation SDK**, **Maps SDK for Android** and **Places API (New)**.
-3. Create an API key (Credentials > Create credentials > API key).
-4. Restrict the key:
-   - Application restriction: **Android apps**, package `com.antigravity.nimilauncher`, plus the SHA-1 of every keystore you install with (debug and release).
-   - API restriction: the three APIs above only.
-5. Set quotas and a budget alert (Places autocomplete and nearby search are billed per request).
+Setup (Google Cloud project with billing, enabling the Navigation SDK, Maps SDK for Android and Places API (New), key restrictions and `MAPS_API_KEY`) is covered in [docs/SETUP.md](docs/SETUP.md#3-google-maps-navigation-and-places). The key is injected into the manifest (`com.google.android.geo.API_KEY`) and into `BuildConfig.MAPS_API_KEY` (used by Places).
 
-Get the SHA-1 fingerprints from Gradle:
-
-```bash
-./gradlew signingReport      # Windows: gradlew.bat signingReport
-```
-
-Copy the `SHA1` of the `debug` variant (default `~/.android/debug.keystore`) and of the `release` variant (the keystore in `keystore.properties`).
-
-### 2. Put the key in the build
-
-Add one line to `local.properties` (git-ignored). The `MAPS_API_KEY` environment variable is used when the property is absent:
-
-```properties
-MAPS_API_KEY=your-key
-```
-
-The key is injected into the manifest (`com.google.android.geo.API_KEY`) and into `BuildConfig.MAPS_API_KEY` (used by Places). Never commit it.
-
-### 3. Behavior without a key
+### Behavior without a key
 
 The build succeeds and the app never crashes. The map page and the Navigate screen show "Google Maps API key missing — add MAPS_API_KEY to local.properties", and the destination field, Home/Work and category chips keep opening the external navigation app as before.
 
-### 4. Using it
+### Using it
 
 - Settings > Navigation: engine **Built-in (Google)** or **External app**, avoid tolls, avoid highways, show traffic, Home and Work addresses.
 - The first trip asks you to accept the Google Navigation terms of service and needs precise location.
@@ -205,27 +157,7 @@ Data also includes `data/obd/` (ELM327 client and Bluetooth transports). `AuthRe
 
 ## Release build
 
-Release builds are signed with a keystore that is read from `keystore.properties` in the project root. The file is git-ignored (as are `*.jks` and `*.keystore`). If it is missing, `assembleRelease` still works but produces an unsigned APK.
-
-Create your own keystore and properties file:
-
-```
-keytool -genkeypair -v -keystore <path>/release.jks -alias <alias> \
-  -keyalg RSA -keysize 4096 -validity 10000
-```
-
-```
-storeFile=C:/path/to/release.jks
-storePassword=...
-keyAlias=<alias>
-keyPassword=...
-```
-
-Then run `gradlew.bat assembleRelease` (APK, `app/build/outputs/apk/release/`) or `gradlew.bat bundleRelease` (AAB, `app/build/outputs/bundle/release/`).
-
-Keep the release keystore outside the project folder and outside any synced folder (for example `<user-home>/.android-keystores/release.jks`). Its password lives only in the git-ignored `keystore.properties`.
-
-**Back up the `.jks` file and its password somewhere safe (for example a password manager plus an offline copy). If you lose either one, you can no longer publish updates to the same app on Google Play.**
+Release builds are signed with the keystore described in the git-ignored `keystore.properties`; without it `assembleRelease` produces an unsigned APK. Creating the keystore and keeping it safe is covered in [docs/SETUP.md](docs/SETUP.md#6-release-keystore).
 
 ## License & Commercial Use
 

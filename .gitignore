@@ -21,3 +21,9 @@ firestore-debug.log
 
 # Personal notes (not for the repo)
 PLAY_STORE_BETA.md
+.firebaserc
+
+# Environment and logs
+.env
+*.log
+.claude/

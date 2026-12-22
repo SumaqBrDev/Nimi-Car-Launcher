@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please search existing issues first. Never paste API keys or personal data in logs.
+  - type: input
+    id: device
+    attributes:
+      label: Device or head unit
+      description: Manufacturer, model, screen size, or "emulator" with the AVD name.
+      placeholder: "Joying XYZ 10.1 in, 1280x720"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: "Android 10 (API 29)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version
+      description: Settings > About, or the commit you built from.
+      placeholder: "1.0.0 or commit 43662f4"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: "Logcat output (`adb logcat`) or screenshots. Remove keys and personal data."
+      render: shell
+    validations:
+      required: false
