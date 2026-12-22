@@ -1,8 +1,10 @@
 rules_version = '2';
 
 // Per-user navigation usage counter (billable Navigation SDK destinations).
-// Clients can only read their own document and add exactly one destination per write
-// for the current UTC month. Decrements, month spoofing and deletes are rejected.
+// Each document keeps a `counts` map keyed by UTC month (yyyy-MM). Clients can only read their
+// own document and, per write, add exactly one destination to the current month's key
+// (a missing key counts as 0, so a new month starts at 1). Other months are untouched, and
+// decrements, month spoofing, extra fields and deletes are rejected.
 // Admin resets (end of beta) run with the Firebase CLI, which bypasses these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -13,9 +15,8 @@ service cloud.firestore {
     }
 
     function validShape() {
-      return request.resource.data.keys().hasOnly(['month', 'count', 'updatedAt'])
-        && request.resource.data.month == currentMonth()
-        && request.resource.data.count is int
+      return request.resource.data.keys().hasOnly(['counts', 'updatedAt'])
+        && request.resource.data.counts is map
         && request.resource.data.updatedAt == request.time;
     }
 
@@ -24,14 +25,14 @@ service cloud.firestore {
 
       allow create: if request.auth != null && request.auth.uid == uid
         && validShape()
-        && request.resource.data.count == 1;
+        && request.resource.data.counts.keys().hasOnly([currentMonth()])
+        && request.resource.data.counts[currentMonth()] == 1;
 
       allow update: if request.auth != null && request.auth.uid == uid
         && validShape()
-        && (
-          (resource.data.month == currentMonth() && request.resource.data.count == resource.data.count + 1)
-          || (resource.data.month != currentMonth() && request.resource.data.count == 1)
-        );
+        && request.resource.data.counts.diff(resource.data.get('counts', {})).affectedKeys().hasOnly([currentMonth()])
+        && request.resource.data.counts[currentMonth()]
+          == resource.data.get('counts', {}).get(currentMonth(), 0) + 1;
 
       allow delete: if false;
     }

@@ -280,7 +280,7 @@ class NavController(
     private fun trackDestinationRequest(status: Navigator.RouteStatus?) {
         val billable = status == Navigator.RouteStatus.OK || status == Navigator.RouteStatus.NO_ROUTE_FOUND
         PostHog.capture("nav_destination_requested", properties = mapOf("status" to status.toString(), "billable" to billable))
-        if (billable) scope.launch { navUsage.recordBillableDestination() }
+        if (billable) navUsage.recordBillableDestination()
     }
 
     private fun onArrived() {
