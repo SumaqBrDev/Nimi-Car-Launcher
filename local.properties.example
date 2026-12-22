@@ -1,0 +1,23 @@
+# Copy this file to `local.properties` (git-ignored) and fill in what you need.
+# Every key is optional: the build succeeds with all of them empty.
+
+# Android SDK location. Android Studio writes this line for you.
+# Windows (escape the colon, forward slashes):  sdk.dir=C\:/Users/<you>/AppData/Local/Android/Sdk
+# macOS:                                        sdk.dir=/Users/<you>/Library/Android/sdk
+# Linux:                                        sdk.dir=/home/<you>/Android/Sdk
+sdk.dir=
+
+# Google Maps Platform key used for Maps, Navigation SDK and Places (New).
+# Falls back to the MAPS_API_KEY environment variable. Empty: map and in-app navigation are disabled.
+# See docs/SETUP.md.
+MAPS_API_KEY=
+
+# Spotify Web API client id (PKCE flow, no client secret). Falls back to the SPOTIFY_CLIENT_ID
+# environment variable. Empty: Spotify library browsing is disabled; playback controls still work.
+SPOTIFY_CLIENT_ID=
+
+# PostHog project API key. Empty: analytics are disabled.
+posthog.apiKey=
+
+# PostHog ingestion host (US cloud by default; use https://eu.i.posthog.com for EU).
+posthog.host=https://us.i.posthog.com
