@@ -69,10 +69,11 @@ class ObdRepository(
             .map { ObdConfig(it.obdEnabled, it.obdAdapter, it.obdDeviceAddress) }
             .distinctUntilChanged()
         scope.launch {
-            combine(config, attached, retryTick) { cfg, active, _ -> cfg.takeIf { active && it.enabled } }
+            combine(config, attached, retryTick) { cfg, active, _ -> cfg.takeIf { active && (demoFeed != null || it.enabled) } }
                 .collectLatest { cfg ->
                     when {
                         cfg == null -> _state.value = ObdState()
+                        // Demo builds feed readings regardless of the OBD settings.
                         demoFeed != null -> demoFeed.collect { _state.value = ObdState(ObdStatus.Connected, it, System.currentTimeMillis()) }
                         else -> maintain(cfg)
                     }
