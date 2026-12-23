@@ -22,11 +22,9 @@ Copy one of these messages into your assistant. If it cannot open links, also pa
 - It must be an Android device where you can install apps. A factory screen that only offers Android Auto or CarPlay is not compatible.
 - The processor must be ARM, as in most head units.
 
-## 2. Get the app file (APK)
+## 2. Build your own app file (APK)
 
-Open the [Releases page](https://github.com/SumaqBrDev/Nimi-Car-Launcher/releases). If it lists an APK, download it and go to step 3.
-
-If there is no APK, build it on a computer. No keys or accounts are needed:
+This project publishes its complete source code, not a ready-made APK. You build and sign your own copy on a Windows, macOS or Linux computer. No keys or accounts are needed:
 
 1. Install [Android Studio](https://developer.android.com/studio) with the default options.
 2. On the [project page](https://github.com/SumaqBrDev/Nimi-Car-Launcher), choose Code > Download ZIP and extract it to a short path, for example `C:\Nimi`.
@@ -37,6 +35,15 @@ If there is no APK, build it on a computer. No keys or accounts are needed:
 5. When it prints `BUILD SUCCESSFUL`, the file is `app/build/outputs/apk/debug/app-debug.apk`.
 
 If it says that Java or `JAVA_HOME` is missing, install JDK 17 or point `JAVA_HOME` to the JDK bundled with Android Studio. For any other error, give the complete message to your assistant.
+
+### Your signature
+
+Android only installs signed apps, and it only accepts an update signed with the same key as the installed copy. Choose one option **before the first installation**, because changing it later means uninstalling Nimi and losing its settings:
+
+- **Automatic (simplest):** the APK from the steps above is already signed with a debug key that Android Studio created on your computer. Back up the file `debug.keystore`, found in the `.android` folder of your user folder, and use the same computer or that file for updates.
+- **Your own release key (recommended for long-term use):** in Android Studio choose Build > Generate Signed App Bundle or APK > APK, create a new key store, select the `release` variant and use the APK it generates. Android Studio shows where it saved it. The command-line alternative is in the [setup guide](SETUP.md#6-release-keystore).
+
+Keep the key store file and its passwords in a safe place outside the project folder, and never share them.
 
 ## 3. Install it on the head unit
 
@@ -74,7 +81,7 @@ Try Nimi for a while before setting it as the default launcher.
 
 Speedometer, trip timer, weather, radio, local music, controls for other music apps, themes, phone and app shortcuts work without keys. Weather and radio need an internet connection. Destinations open in an external navigation app such as Google Maps or Waze, which must be installed.
 
-These need keys that are **added when the APK is built**. They cannot be typed into the installed app, so you must build it yourself (step 2):
+These need keys that are **added when the APK is built**. They cannot be typed into the installed app, so add them before building (step 2):
 
 | Extra | Needs |
 | --- | --- |
@@ -88,7 +95,7 @@ Keep your keys private, and do not share an APK built with them.
 
 | Problem | Try this |
 | --- | --- |
-| "App not installed" or "problem parsing the package" | Check the Android version (step 1) and copy the APK again. If another build of Nimi is installed, uninstall it first; this erases its settings |
+| "App not installed" or "problem parsing the package" | Check the Android version (step 1) and copy the APK again. If Nimi is already installed, the new APK must have the same signature (step 2). Otherwise you have to uninstall it first, which erases its settings |
 | Notification access is greyed out (Android 13 or newer) | Open Android's app info for Nimi, tap the three-dot menu and choose Allow restricted settings |
 | "This settings screen is not available on this device" | The head unit hides that page. Look in Nimi's Settings > Workarounds and in the unit's own settings |
 | "Google Maps API key missing" | Expected without a key. Use the external navigation app |

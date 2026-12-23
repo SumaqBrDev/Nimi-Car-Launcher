@@ -6,7 +6,7 @@ Original Android car-head-unit launcher by Antigravity. Kotlin, Jetpack Compose,
 
 Package `com.antigravity.nimilauncher` · minSdk 29 (Android 10 or newer) · targetSdk/compileSdk 36 · landscape-first, portrait supported. One APK covers Android 10 through 16.
 
-**Not a programmer?** Follow the [user guide](docs/USER_GUIDE.md), which includes a message to paste into Claude or ChatGPT so it walks you through installation step by step.
+**Not a programmer?** Follow the [user guide](docs/USER_GUIDE.md), which includes a message to paste into Claude or ChatGPT so it walks you through building, signing and installing your own copy step by step.
 
 ## Features
 
