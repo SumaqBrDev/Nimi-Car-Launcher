@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 - Optional Google sign-in (Firebase Auth) with a monthly count of billable navigation destinations in Cloud Firestore; hidden when the build has no Firebase configuration.
+- `AGENTS.md`, a playbook that lets a user's AI agent build, sign, install and configure a personal copy, plus a user guide for doing it by hand.
 - Trip card selector between the current trip and a running total, each with its own reset; resetting the total asks for confirmation.
 - Debug-only demo mode (`-PdemoMode=true`) with offline mock Spotify and OBD data.
 

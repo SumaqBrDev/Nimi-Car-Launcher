@@ -6,7 +6,19 @@ Original Android car-head-unit launcher by Antigravity. Kotlin, Jetpack Compose,
 
 Package `com.antigravity.nimilauncher` · minSdk 29 (Android 10 or newer) · targetSdk/compileSdk 36 · landscape-first, portrait supported. One APK covers Android 10 through 16.
 
-**Not a programmer?** Follow the [user guide](docs/USER_GUIDE.md), which includes a message to paste into Claude or ChatGPT so it walks you through building, signing and installing your own copy step by step.
+## Get your own copy with an AI agent
+
+You do not need to know how to program. Nimi is published as source code, and your AI agent builds a personal app signed only by you. Use one that can run commands on your computer, such as Claude Code or Codex, and paste this:
+
+> Read https://raw.githubusercontent.com/SumaqBrDev/Nimi-Car-Launcher/main/AGENTS.md and follow it to create my personal copy of Nimi Car Launcher for my car. I am a beginner: do everything you can yourself, and guide me one step at a time through the rest. If you cannot open the link or run commands on my computer, tell me first.
+
+En español:
+
+> Lee https://raw.githubusercontent.com/SumaqBrDev/Nimi-Car-Launcher/main/AGENTS.md y síguelo para crear mi copia personal de Nimi Car Launcher para mi auto. Soy principiante: haz tú todo lo que puedas y guíame paso a paso en el resto. Si no puedes abrir el enlace o ejecutar comandos en mi computadora, dímelo primero.
+
+The agent follows [AGENTS.md](AGENTS.md): it installs the tools, downloads the source, creates your signing key, builds the app and guides you through everything that needs your hands or your accounts. The basic app needs no keys. The map inside Nimi and Spotify library browsing need your own; the agent explains what to create, where to put it and what it may cost.
+
+Prefer to do it yourself? Follow the [user guide](docs/USER_GUIDE.md).
 
 ## Features
 
@@ -29,6 +41,7 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 
 | Document | Contents |
 | --- | --- |
+| [Instructions for AI agents](AGENTS.md) | Step-by-step playbook for an agent that builds, signs, installs and configures a personal copy |
 | [User guide](docs/USER_GUIDE.md) | Install and configure the launcher without programming experience, alone or with an AI assistant |
 | [Setup guide](docs/SETUP.md) | Build prerequisites and every optional integration: Firebase, Maps/Navigation, Spotify, PostHog, release signing |
 | [Functional specification](docs/FUNCTIONAL_SPEC.md) | Purpose, target device, every feature by screen, permissions, fallbacks and edge cases |

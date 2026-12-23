@@ -2,19 +2,19 @@
 
 This guide takes you from nothing to Nimi running on your car's Android screen. You can follow it yourself or let an AI assistant (Claude, ChatGPT or similar) walk you through it.
 
-## Let an AI assistant guide you
+## Let an AI agent do it
 
-Copy one of these messages into your assistant. If it cannot open links, also paste or attach this file.
+An agent that can run commands on your computer, such as Claude Code or Codex, can do most of this for you. Paste one of these messages. A web chat also works, but you will have to copy the commands yourself.
 
 **English**
 
-> I want to install and configure Nimi Car Launcher on my car's Android head unit. Read https://github.com/SumaqBrDev/Nimi-Car-Launcher/blob/main/docs/USER_GUIDE.md and guide me. I am not a programmer. Give me one step at a time, wait for my confirmation before the next one, and start by asking for my head unit's Android version and what computer I have. If you cannot open the link, tell me instead of guessing.
+> Read https://raw.githubusercontent.com/SumaqBrDev/Nimi-Car-Launcher/main/AGENTS.md and follow it to create my personal copy of Nimi Car Launcher for my car. I am a beginner: do everything you can yourself, and guide me one step at a time through the rest. If you cannot open the link or run commands on my computer, tell me first.
 
 **Español**
 
-> Quiero instalar y configurar Nimi Car Launcher en la pantalla Android de mi auto. Lee https://github.com/SumaqBrDev/Nimi-Car-Launcher/blob/main/docs/USER_GUIDE.md y guíame. No soy programador. Dame un paso a la vez, espera mi confirmación antes del siguiente y empieza preguntando qué versión de Android tiene mi pantalla y qué computadora tengo. Si no puedes abrir el enlace, dímelo en lugar de adivinar.
+> Lee https://raw.githubusercontent.com/SumaqBrDev/Nimi-Car-Launcher/main/AGENTS.md y síguelo para crear mi copia personal de Nimi Car Launcher para mi auto. Soy principiante: haz tú todo lo que puedas y guíame paso a paso en el resto. Si no puedes abrir el enlace o ejecutar comandos en mi computadora, dímelo primero.
 
-**Notes for the assistant:** use only the menu names in this guide for Nimi's own settings. The head unit's system menus vary by brand. Start without API keys. Never ask the user to share API keys, passwords or keystore files in the chat.
+To do it by hand, continue below.
 
 ## 1. Check compatibility
 

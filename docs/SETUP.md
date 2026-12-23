@@ -66,7 +66,7 @@ The rules (`firestore.rules`) let a user read and increment only their own `navU
 In-app maps, place search and turn-by-turn navigation use the Google Navigation SDK for Android (it bundles the Maps SDK) and the Places SDK (Places API New, initialized in `PlacesRepository`).
 
 1. Create a Google Cloud project and **link a billing account**. Without billing the map renders black or gray and requests fail.
-2. In APIs & Services > Library, enable **Maps SDK for Android**, **Places API (New)** and **Navigation SDK**.
+2. In APIs & Services > Library, enable **Maps SDK for Android**, **Places API (New)** and **Navigation SDK for Android**.
 3. The Navigation SDK is a separate product with its own terms. Depending on your account it may require accepting its terms or requesting access in the Google Cloud console (or from Google Maps Platform) before it works for your project. Check the current requirements in the [Navigation SDK documentation](https://developers.google.com/maps/documentation/navigation/android-sdk/set-up-project). Until it is enabled, map tiles and search may work but guidance will not start.
 4. Create an API key (Credentials > Create credentials > API key) and restrict it:
    - Application restriction: **Android apps**, package `com.antigravity.nimilauncher`, plus the SHA-1 of every keystore you install with (debug and release, from `./gradlew signingReport`).
@@ -85,14 +85,14 @@ Troubleshooting: a black map usually means billing is not linked or the key rest
 
 ## 4. Spotify
 
-Playback controls and now playing work with no setup (enable notification access for the app). Browsing your library needs a free Spotify developer app:
+Playback controls and now playing work with no setup (enable notification access for the app). Browsing your library needs your own Spotify developer app, whose owner must have Spotify Premium:
 
 1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and create an app (choose the Web API).
 2. Add the redirect URI `nimilauncher://spotify-callback`.
 3. Put the app's **Client ID** in `local.properties` as `SPOTIFY_CLIENT_ID=<id>` (or the `SPOTIFY_CLIENT_ID` environment variable) and rebuild.
 4. Open Music > Spotify and tap **Connect Spotify**.
 
-Sign-in uses Authorization Code with PKCE (no client secret). In development mode Spotify only lets accounts you add under User Management sign in. Tapping a tile asks Spotify to play it on the active device; without Premium or an active device the Spotify app opens on that item instead.
+Sign-in uses Authorization Code with PKCE (no client secret). Besides you, only the accounts you add under User Management can sign in (up to five). Tapping a tile asks Spotify to play it on the active device; without Premium or an active device the Spotify app opens on that item instead.
 
 ## 5. PostHog analytics
 
