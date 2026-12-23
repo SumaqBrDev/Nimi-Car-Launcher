@@ -6,6 +6,8 @@ Original Android car-head-unit launcher by Antigravity. Kotlin, Jetpack Compose,
 
 Package `com.antigravity.nimilauncher` · minSdk 29 (Android 10 or newer) · targetSdk/compileSdk 36 · landscape-first, portrait supported. One APK covers Android 10 through 16.
 
+**Not a programmer?** Follow the [user guide](docs/USER_GUIDE.md), which includes a message to paste into Claude or ChatGPT so it walks you through installation step by step.
+
 ## Features
 
 In-app Google map with place search, nearby categories and turn-by-turn navigation (needs a Maps API key), dashboard (GPS speedometer, moving-time trip timer, compass, clock, Open-Meteo weather, as-you-type destination suggestions), phone (dialer + contacts + Bluetooth status), app drawer with a reorderable dock, navigation shortcuts (Maps, Waze, any app, saved Home/Work), open-at-start apps, keep-screen-on, brightness control, settings with a permissions panel. English and Spanish UI.
@@ -27,6 +29,7 @@ In-app Google map with place search, nearby categories and turn-by-turn navigati
 
 | Document | Contents |
 | --- | --- |
+| [User guide](docs/USER_GUIDE.md) | Install and configure the launcher without programming experience, alone or with an AI assistant |
 | [Setup guide](docs/SETUP.md) | Build prerequisites and every optional integration: Firebase, Maps/Navigation, Spotify, PostHog, release signing |
 | [Functional specification](docs/FUNCTIONAL_SPEC.md) | Purpose, target device, every feature by screen, permissions, fallbacks and edge cases |
 | [Architecture](docs/ARCHITECTURE.md) | Layers, state management, navigation, services, integrations, persistence, build flags, diagrams |
@@ -72,8 +75,8 @@ PostHog analytics, Spotify library browsing, Firebase sign-in, Google Maps/Navig
 
 ## Setup on the head unit
 
-1. Install the APK and open it, then Settings > "Set as default launcher".
-2. Grant permissions from Settings > Permissions (each feature also shows an inline "grant" button).
+1. Install the APK and open it, then Settings > General > "Set as default launcher".
+2. Grant permissions from Settings > About and status > Permissions (each feature also shows an inline "grant" button).
 3. For the media widget, enable notification access for the app.
 
 ## Location fallback order
@@ -107,7 +110,7 @@ Denied permissions never crash the app: the affected card shows a grant button i
 | 12-12L (API 31-32) | `READ_EXTERNAL_STORAGE` (runtime) | `BLUETOOTH_CONNECT` (runtime) | no runtime permission |
 | 13+ (API 33+) | `READ_MEDIA_AUDIO` (runtime) | `BLUETOOTH_CONNECT` (runtime) | `POST_NOTIFICATIONS` (runtime) |
 
-The Settings > Permissions panel shows the status that applies to the running version. On Android 10 the haptic tick uses the plain `Vibrator` service (`VibratorManager` is Android 12+).
+The Settings > About and status > Permissions panel shows the status that applies to the running version. On Android 10 the haptic tick uses the plain `Vibrator` service (`VibratorManager` is Android 12+).
 
 ## Google Maps, Navigation and Places
 
