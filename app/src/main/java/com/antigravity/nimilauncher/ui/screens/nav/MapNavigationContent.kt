@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -143,6 +145,10 @@ fun MapNavigationContent(
     LaunchedEffect(fix?.lat, fix?.lon) { mapVm.updateLocation(fix?.lat, fix?.lon) }
     val guidanceUi = nav.status == GuidanceStatus.GUIDING || nav.status == GuidanceStatus.REROUTING
     LaunchedEffect(map, guidanceUi) { host.setGuidanceUi(guidanceUi) }
+    // The host is shared, so every composed map applies its own value, including zero.
+    var tripBarHeightPx by remember { mutableIntStateOf(0) }
+    val bottomPaddingPx = if (guidanceUi) tripBarHeightPx else 0
+    LaunchedEffect(map, bottomPaddingPx) { host.setBottomPadding(bottomPaddingPx) }
     val darkTheme = Auto.colors.isDark
     LaunchedEffect(map, darkTheme) { host.setDarkMode(darkTheme) }
     LaunchedEffect(map, settings.showTraffic) { host.setTraffic(settings.showTraffic) }
@@ -333,13 +339,15 @@ fun MapNavigationContent(
                 .padding(12.dp),
         )
 
-        if (nav.status == GuidanceStatus.GUIDING || nav.status == GuidanceStatus.REROUTING) {
+        if (guidanceUi) {
             TripBar(
                 state = nav,
                 distanceUnit = settings.distanceUnit,
                 timeFormat = settings.timeFormat,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    // Before the padding, so the measured height includes the bottom margin.
+                    .onSizeChanged { tripBarHeightPx = it.height }
                     .padding(start = 12.dp, bottom = 16.dp, end = SideReserve)
                     .widthIn(max = 720.dp)
                     .fillMaxWidth(),

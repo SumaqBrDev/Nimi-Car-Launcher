@@ -128,6 +128,11 @@ class MapHost private constructor(private val activity: ComponentActivity) {
         map?.isTrafficEnabled = enabled
     }
 
+    /** Keeps the SDK logo and the followed vehicle above a bottom overlay [bottomPx] tall. */
+    fun setBottomPadding(bottomPx: Int) {
+        map?.setPadding(0, 0, 0, bottomPx)
+    }
+
     /** Enables the SDK's own location puck; requires the fine-location permission. */
     fun setMyLocation(enabled: Boolean) {
         map?.isMyLocationEnabled = enabled

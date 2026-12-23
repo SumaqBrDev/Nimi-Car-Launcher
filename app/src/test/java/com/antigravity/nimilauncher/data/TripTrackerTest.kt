@@ -94,6 +94,59 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `an impossible jump is ignored`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 10.0))
+        val before = tracker.state
+        tracker.onLocation(fix(2_000, 5_000.0, speed = 30f), WALL)
+        assertEquals(before, tracker.state)
+    }
+
+    @Test
+    fun `a speed spike right after a jump does not raise the maximum speed`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 10.0))
+        tracker.onLocation(fix(2_000, 5_000.0, speed = 60f))
+        tracker.onLocation(fix(3_000, 5_060.0, speed = 60f))
+        assertEquals(10f, tracker.state.maxSpeedMps, 0.001f)
+    }
+
+    @Test
+    fun `a single outlier and the return from it add nothing`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 10.0))
+        tracker.onLocation(fix(2_000, 5_000.0))
+        tracker.onLocation(fix(3_000, 30.0))
+        tracker.onLocation(fix(4_000, 40.0))
+        assertEquals(20.0, tracker.state.distanceM, 1.0)
+        assertEquals(2_000L, tracker.state.movingMs)
+    }
+
+    @Test
+    fun `normal driving after a jump is counted from the new position`() {
+        tracker.onLocation(fix(0, 0.0))
+        tracker.onLocation(fix(1_000, 5_000.0))
+        tracker.onLocation(fix(2_000, 5_010.0))
+        assertEquals(10.0, tracker.state.distanceM, 1.0)
+        assertEquals(1_000L, tracker.state.movingMs)
+    }
+
+    @Test
+    fun `fast driving is still counted`() {
+        for (second in 0..10) tracker.onLocation(fix(second * 1_000L, second * 50.0, speed = 50f))
+        assertEquals(500.0, tracker.state.distanceM, 2.0)
+        assertEquals(10_000L, tracker.state.movingMs)
+    }
+
+    @Test
+    fun `an impossible jump after a long stop does not start a new trip`() {
+        val resumed = oldTrip()
+        resumed.onLocation(fix(0, 0.0), WALL + 2 * HOUR_MS)
+        resumed.onLocation(fix(1_000, 5_000.0), WALL + 2 * HOUR_MS + 1_000L)
+        assertEquals(oldTrip().state, resumed.state)
+    }
+
+    @Test
     fun `reset starts a fresh trip`() {
         for (second in 0..5) tracker.onLocation(fix(second * 1_000L, second * 10.0))
         val fresh = tracker.reset(nowMs = 99L)

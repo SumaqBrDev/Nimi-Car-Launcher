@@ -5,10 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.nimilauncher.R
@@ -70,6 +71,14 @@ import com.antigravity.nimilauncher.ui.openNotificationAccess
 import com.antigravity.nimilauncher.ui.theme.Auto
 
 private val VisualizerHeight = 48.dp
+private val RowSpacing = 4.dp
+private val SeekRowHeight = 32.dp
+private val PlayButtonSize = 60.dp
+
+/** Height of the stacked layout without artwork and equalizer: header, texts, seek row, controls and gaps. */
+private val StackedRowsHeight = 196.dp
+private val MinStackedArt = 72.dp
+private val CompactArtSize = 64.dp
 
 /**
  * Now-playing card: source app, artwork, title, artist, seek bar with times, transport controls and a
@@ -134,9 +143,168 @@ private fun PlayingContent(
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
 ) {
+    val source = remember(apps, now.packageName) { apps.firstOrNull { it.packageName == now.packageName } }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // The equalizer goes first; without it, a card too short for a usable artwork turns compact.
+        val compact = maxHeight < StackedRowsHeight + MinStackedArt
+        val showVisualizer = maxHeight >= StackedRowsHeight + MinStackedArt + VisualizerHeight + RowSpacing
+        val compactArtSize = (maxHeight - SeekRowHeight - PlayButtonSize - RowSpacing * 2).coerceIn(0.dp, CompactArtSize)
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(RowSpacing, Alignment.CenterVertically)) {
+            if (compact) {
+                CompactHeader(now, source, compactArtSize)
+            } else {
+                SourceHeader(now, source)
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Artwork(now, minOf(maxWidth, maxHeight))
+                }
+                TitleText(now, TextAlign.Center)
+                ArtistText(now, TextAlign.Center)
+            }
+            SeekRow(now, onSeek)
+            TransportRow(now.playing, onPlayPause, onNext, onPrevious)
+            if (showVisualizer) {
+                AudioVisualizer(
+                    active = now.playing,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(VisualizerHeight)
+                        .padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceHeader(now: NowPlaying, source: AppInfo?) {
     val colors = Auto.colors
     val context = LocalContext.current
-    val source = remember(apps, now.packageName) { apps.firstOrNull { it.packageName == now.packageName } }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SourceIcon(source)
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(R.string.media_playing_from).uppercase(),
+                color = colors.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = source?.label ?: installedLabel(context, now.packageName),
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OpenPlayerButton(now.packageName)
+    }
+}
+
+/** Header of the short card: artwork, title and artist, source icon and open-player button in one row. */
+@Composable
+private fun CompactHeader(now: NowPlaying, source: AppInfo?, artSize: Dp) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Artwork(now, artSize)
+        Column(modifier = Modifier.weight(1f)) {
+            TitleText(now, TextAlign.Start)
+            ArtistText(now, TextAlign.Start)
+        }
+        SourceIcon(source)
+        OpenPlayerButton(now.packageName)
+    }
+}
+
+@Composable
+private fun SourceIcon(source: AppInfo?) {
+    Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        if (source != null) {
+            Image(bitmap = source.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+        } else {
+            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Auto.colors.accent)
+        }
+    }
+}
+
+@Composable
+private fun OpenPlayerButton(packageName: String) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .tappable { context.launchPackage(packageName) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.OpenInFull,
+            contentDescription = stringResource(R.string.media_open_player),
+            tint = Auto.colors.textMuted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun Artwork(now: NowPlaying, size: Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Auto.colors.surfaceHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        ArtImage(
+            model = now.artModel,
+            contentDescription = stringResource(R.string.media_artwork),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ArtPlaceholder(Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun TitleText(now: NowPlaying, align: TextAlign) {
+    Text(
+        text = now.title,
+        color = Auto.colors.text,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = align,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ArtistText(now: NowPlaying, align: TextAlign) {
+    if (now.artist.isBlank()) return
+    Text(
+        text = now.artist,
+        color = Auto.colors.textMuted,
+        fontSize = 15.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = align,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SeekRow(now: NowPlaying, onSeek: (Long) -> Unit) {
+    val colors = Auto.colors
     val tick by rememberNow()
     var dragFraction by remember { mutableStateOf<Float?>(null) }
 
@@ -152,141 +320,53 @@ private fun PlayingContent(
     val fraction = dragFraction ?: if (seekable) position.toFloat() / now.durationMs else 0f
     val shownPosition = dragFraction?.let { (it * now.durationMs).toLong() } ?: position
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                if (source != null) {
-                    Image(bitmap = source.icon, contentDescription = null, modifier = Modifier.size(28.dp))
-                } else {
-                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = colors.accent)
-                }
-            }
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = stringResource(R.string.media_playing_from).uppercase(),
-                    color = colors.textMuted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
-                Text(
-                    text = source?.label ?: installedLabel(context, now.packageName),
-                    color = colors.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .tappable { context.launchPackage(now.packageName) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.OpenInFull,
-                    contentDescription = stringResource(R.string.media_open_player),
-                    tint = colors.textMuted,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Box(
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = formatMediaTime(shownPosition), color = colors.text, fontSize = 12.sp, modifier = Modifier.width(40.dp))
+        Slider(
+            value = fraction.coerceIn(0f, 1f),
+            onValueChange = { dragFraction = it },
+            onValueChangeFinished = {
+                dragFraction?.let { onSeek((it * now.durationMs).toLong()) }
+                dragFraction = null
+            },
+            enabled = seekable,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.accent,
+                activeTrackColor = colors.accent,
+                inactiveTrackColor = colors.outline,
+                disabledThumbColor = colors.textMuted,
+                disabledActiveTrackColor = colors.textMuted,
+                disabledInactiveTrackColor = colors.outline,
+            ),
             modifier = Modifier
-                .fillMaxWidth()
                 .weight(1f)
-                .padding(vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                ArtImage(
-                    model = now.artModel,
-                    contentDescription = stringResource(R.string.media_artwork),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    ArtPlaceholder(Modifier.fillMaxSize())
-                }
-            }
-        }
+                .heightIn(max = SeekRowHeight),
+        )
         Text(
-            text = now.title,
+            text = if (seekable) formatMediaTime(now.durationMs) else "--:--",
             color = colors.text,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            fontSize = 12.sp,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(40.dp),
         )
-        if (now.artist.isNotBlank()) {
-            Text(
-                text = now.artist,
-                color = colors.textMuted,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(text = formatMediaTime(shownPosition), color = colors.text, fontSize = 12.sp, modifier = Modifier.width(40.dp))
-            Slider(
-                value = fraction.coerceIn(0f, 1f),
-                onValueChange = { dragFraction = it },
-                onValueChangeFinished = {
-                    dragFraction?.let { onSeek((it * now.durationMs).toLong()) }
-                    dragFraction = null
-                },
-                enabled = seekable,
-                colors = SliderDefaults.colors(
-                    thumbColor = colors.accent,
-                    activeTrackColor = colors.accent,
-                    inactiveTrackColor = colors.outline,
-                    disabledThumbColor = colors.textMuted,
-                    disabledActiveTrackColor = colors.textMuted,
-                    disabledInactiveTrackColor = colors.outline,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(max = 32.dp),
-            )
-            Text(
-                text = if (seekable) formatMediaTime(now.durationMs) else "--:--",
-                color = colors.text,
-                fontSize = 12.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(40.dp),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.action_previous), onPrevious)
-            RoundIconButton(
-                icon = if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(if (now.playing) R.string.action_pause else R.string.action_play),
-                onClick = onPlayPause,
-                size = 60.dp,
-            )
-            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onNext)
-        }
-        AudioVisualizer(
-            active = now.playing,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(VisualizerHeight)
-                .padding(top = 6.dp),
+    }
+}
+
+@Composable
+private fun TransportRow(playing: Boolean, onPlayPause: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.action_previous), onPrevious)
+        RoundIconButton(
+            icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
+            onClick = onPlayPause,
+            size = PlayButtonSize,
         )
+        TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onNext)
     }
 }
 

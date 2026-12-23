@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 - Average speed looked frozen because a trip never ended and accumulated every drive. A new trip now starts when the car moves after 2 hours or more parked. Data accumulated by earlier versions is kept as the new total.
+- GPS glitches no longer add impossible jumps to the trip distance, average speed or odometer.
+- During guidance the bottom trip card no longer covers the vehicle arrow or the Google logo.
+- Artwork on short home media cards is no longer drawn under the title and controls.
 
 ## [1.0.0] - 2026-11-30
 
