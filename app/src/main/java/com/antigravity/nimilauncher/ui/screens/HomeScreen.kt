@@ -174,6 +174,7 @@ private fun DashboardPage(launcher: LauncherViewModel, dashboard: DashboardViewM
     val speedMps by dashboard.speedMps.collectAsStateWithLifecycle()
     val obd by dashboard.obd.collectAsStateWithLifecycle()
     val trip by dashboard.trip.collectAsStateWithLifecycle()
+    val tripTotal by dashboard.tripTotal.collectAsStateWithLifecycle()
     val nav by launcher.navState.collectAsStateWithLifecycle()
     val maintenance by launcher.maintenance.collectAsStateWithLifecycle()
     val media by dashboard.media.collectAsStateWithLifecycle()
@@ -232,10 +233,12 @@ private fun DashboardPage(launcher: LauncherViewModel, dashboard: DashboardViewM
                 location = location,
                 speedMps = speedMps,
                 trip = trip,
+                total = tripTotal,
                 speedUnit = settings.speedUnit,
                 distanceUnit = settings.distanceUnit,
                 cardStyle = cardStyle,
-                onReset = dashboard::resetTrip,
+                onResetTrip = dashboard::resetTrip,
+                onResetTotal = dashboard::resetTripTotal,
                 onGrantLocation = grantLocation,
                 modifier = m,
             )

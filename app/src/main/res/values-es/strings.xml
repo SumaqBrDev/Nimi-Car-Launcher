@@ -180,6 +180,12 @@
     <string name="pinned_add">Agregar app</string>
     <string name="enter_destination">Ingresa un destino</string>
     <string name="trip_reset">Reiniciar viaje</string>
+    <string name="trip_tab_trip">Viaje</string>
+    <string name="trip_tab_total">Total</string>
+    <string name="trip_total_reset">Reiniciar total</string>
+    <string name="trip_total_reset_title">¿Reiniciar el total?</string>
+    <string name="trip_total_reset_message">Se borrarán la distancia, el tiempo y las velocidades acumuladas. El viaje actual y el odómetro se conservan.</string>
+    <string name="action_cancel">Cancelar</string>
     <string name="trip_distance">Distancia</string>
     <string name="trip_avg_speed">Vel. media</string>
     <string name="weather_title">CLIMA</string>

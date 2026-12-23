@@ -9,9 +9,16 @@ import kotlin.math.abs
  * anchor once it is farther than its reported accuracy from the previous one (jitter filter),
  * and nothing is counted below [MIN_MOVING_SPEED_MPS] (about 2 km/h).
  *
+ * With [newTripAfterMs] set, moving again after at least that long without movement starts a new trip,
+ * so the average speed describes the current drive. Null accumulates until [reset] is called.
+ *
  * [distance] measures metres between two coordinates; it defaults to the pure-Kotlin [GeoMath] helper.
  */
-class TripTracker(initial: TripState, private val distance: DistanceFunction = GeoMath::distanceMeters) {
+class TripTracker(
+    initial: TripState,
+    private val distance: DistanceFunction = GeoMath::distanceMeters,
+    private val newTripAfterMs: Long? = NEW_TRIP_AFTER_MS,
+) {
 
     var state: TripState = initial
         private set
@@ -21,8 +28,11 @@ class TripTracker(initial: TripState, private val distance: DistanceFunction = G
     private var acceptedSpeedMps: Float? = null
     private var acceptedSpeedMs = 0L
 
-    /** Feeds one fix and returns the updated trip. Non GPS-class or speedless fixes are ignored. */
-    fun onLocation(fix: DeviceLocation): TripState {
+    /**
+     * Feeds one fix received at wall-clock time [nowMs] and returns the updated trip.
+     * Non GPS-class or speedless fixes are ignored.
+     */
+    fun onLocation(fix: DeviceLocation, nowMs: Long = System.currentTimeMillis()): TripState {
         val speed = fix.speedMps
         if (!fix.isGpsClass || speed == null) return state
         if ((fix.accuracyM ?: 0f) > MAX_ACCURACY_M) return state
@@ -42,18 +52,21 @@ class TripTracker(initial: TripState, private val distance: DistanceFunction = G
             return state
         }
 
+        val trip = if (isParkedTooLong(nowMs)) TripState(startMs = nowMs) else state
         val from = anchor ?: fix
         val moved = distanceBetween(from, fix)
         val threshold = fix.accuracyM ?: 0f
-        var distance = state.distanceM
+        var distance = trip.distanceM
         if (moved >= threshold) {
             distance += moved
             anchor = fix
         }
-        state = state.copy(
+        state = trip.copy(
             distanceM = distance,
-            movingMs = state.movingMs + gap,
-            maxSpeedMps = if (isPlausibleSpeed(speed, fix.elapsedMs)) maxOf(state.maxSpeedMps, speed) else state.maxSpeedMps,
+            movingMs = trip.movingMs + gap,
+            maxSpeedMps = if (isPlausibleSpeed(speed, fix.elapsedMs)) maxOf(trip.maxSpeedMps, speed) else trip.maxSpeedMps,
+            // Head units may boot with the clock in the past; keeping the latest time lets the check recover once it syncs.
+            lastMovingMs = maxOf(trip.lastMovingMs, nowMs),
         )
         return state
     }
@@ -66,6 +79,10 @@ class TripTracker(initial: TripState, private val distance: DistanceFunction = G
         state = TripState(startMs = nowMs)
         return state
     }
+
+    /** True when the current trip has moved before and its last movement is at least [newTripAfterMs] old. */
+    private fun isParkedTooLong(nowMs: Long): Boolean =
+        newTripAfterMs != null && state.lastMovingMs > 0L && nowMs - state.lastMovingMs >= newTripAfterMs
 
     /** Accepts [speed] unless it implies more than [MAX_ACCEL_MPS2] of change since the last accepted speed. */
     private fun isPlausibleSpeed(speed: Float, nowMs: Long): Boolean {
@@ -83,6 +100,7 @@ class TripTracker(initial: TripState, private val distance: DistanceFunction = G
 
     private companion object {
         const val MIN_MOVING_SPEED_MPS = 0.55f
+        const val NEW_TRIP_AFTER_MS = 2 * 60 * 60 * 1_000L
         const val MAX_GAP_MS = 10_000L
         const val MAX_ACCURACY_M = 50f
         const val MAX_ACCEL_MPS2 = 8f

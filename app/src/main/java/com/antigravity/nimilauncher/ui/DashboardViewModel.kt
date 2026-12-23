@@ -12,6 +12,7 @@ import com.antigravity.nimilauncher.data.MediaSessionRepository
 import com.antigravity.nimilauncher.data.MediaState
 import com.antigravity.nimilauncher.data.NetworkState
 import com.antigravity.nimilauncher.data.StatusRepository
+import com.antigravity.nimilauncher.data.TripCounters
 import com.antigravity.nimilauncher.data.TripState
 import com.antigravity.nimilauncher.data.TripTracker
 import com.antigravity.nimilauncher.data.Weather
@@ -111,10 +112,16 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _trip = MutableStateFlow(TripState(startMs = System.currentTimeMillis()))
 
-    /** Persistent trip computer: timer start, distance and moving time. */
+    /** Current trip: restarts on its own after a long stop. */
     val trip: StateFlow<TripState> = _trip
 
+    private val _tripTotal = MutableStateFlow(TripState(startMs = System.currentTimeMillis()))
+
+    /** Running total over every trip: only [resetTripTotal] clears it. */
+    val tripTotal: StateFlow<TripState> = _tripTotal
+
     private var tracker: TripTracker? = null
+    private var totalTracker: TripTracker? = null
     private var lastTripSaveMs = 0L
     private var lastTripDistanceM = 0.0
     private var pendingOdometerM = 0.0
@@ -127,10 +134,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         app.obd.setActive(false)
-        val snapshot = _trip.value
+        // Until the saved counters load, the flows hold empty placeholders that must not overwrite them.
+        val snapshot = if (tracker != null) tripCounters() else null
         val odometerDelta = takePendingOdometer()
         app.appScope.launch {
-            app.settings.saveTrip(snapshot)
+            if (snapshot != null) app.settings.saveTrips(snapshot)
             if (odometerDelta > 0.0) app.settings.addOdometerDistance(odometerDelta)
         }
     }
@@ -140,13 +148,21 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         refreshTick.update { it + 1 }
     }
 
-    /** Starts a new trip from zero and persists it. */
+    /** Starts a new trip from zero and persists it. The running total is kept. */
     fun resetTrip() {
-        val fresh = tracker?.reset(System.currentTimeMillis()) ?: TripState(startMs = System.currentTimeMillis())
+        val fresh = tracker?.reset(System.currentTimeMillis()) ?: return
         lastTripDistanceM = 0.0
         _trip.value = fresh
-        viewModelScope.launch { app.settings.saveTrip(fresh) }
+        viewModelScope.launch { app.settings.saveTrips(tripCounters()) }
     }
+
+    /** Clears the running total and persists it. The current trip is kept. */
+    fun resetTripTotal() {
+        _tripTotal.value = totalTracker?.reset(System.currentTimeMillis()) ?: return
+        viewModelScope.launch { app.settings.saveTrips(tripCounters()) }
+    }
+
+    private fun tripCounters() = TripCounters(trip = _trip.value, total = _tripTotal.value)
 
     fun togglePlayPause() {
         media.value.nowPlaying?.let { now ->
@@ -175,15 +191,20 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun trackTrip() {
-        val loaded = app.settings.loadTrip(System.currentTimeMillis())
-        val trackerInstance = TripTracker(loaded)
+        val loaded = app.settings.loadTrips(System.currentTimeMillis())
+        val trackerInstance = TripTracker(loaded.trip)
+        val totalInstance = TripTracker(loaded.total, newTripAfterMs = null)
+        _trip.value = loaded.trip
+        _tripTotal.value = loaded.total
+        lastTripDistanceM = loaded.trip.distanceM
         tracker = trackerInstance
-        _trip.value = loaded
-        lastTripDistanceM = loaded.distanceM
+        totalTracker = totalInstance
         location.collect { state ->
             val fix = state.location ?: return@collect
+            _tripTotal.value = totalInstance.onLocation(fix)
             val updated = trackerInstance.onLocation(fix)
             if (updated == _trip.value) return@collect
+            if (updated.startMs != _trip.value.startMs) lastTripDistanceM = 0.0
             _trip.value = updated
             val moved = updated.distanceM - lastTripDistanceM
             lastTripDistanceM = updated.distanceM
@@ -191,7 +212,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val now = System.currentTimeMillis()
             if (now - lastTripSaveMs >= TRIP_SAVE_INTERVAL_MS) {
                 lastTripSaveMs = now
-                app.settings.saveTrip(updated)
+                app.settings.saveTrips(tripCounters())
                 val odometerDelta = takePendingOdometer()
                 if (odometerDelta > 0.0) app.settings.addOdometerDistance(odometerDelta)
             }

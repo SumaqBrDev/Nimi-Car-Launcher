@@ -76,7 +76,7 @@ Additional appearance options: card style **Standard** or **Gauge**; trip card *
 | Clock | Time and date, 12 h / 24 h / follow system | System clock | None |
 | Calendar | Date card | System clock | None |
 | Weather | Current temperature and condition (Clear sky, Partly cloudy, Overcast, Fog, Drizzle, Rain, Snow, Rain showers, Thunderstorm), city name, C or F | Open-Meteo `current` endpoint (keyless); city through the platform `Geocoder` | Shows "Waiting for location" without a position, "Weather unavailable offline" after a failed fetch (the last good reading stays visible). Refresh every 15 minutes, retry every 30 s after a failure. City is looked up again only after moving about 0.05 degrees |
-| Trip | Trip computer: distance, moving time, average speed, maximum speed, reset button; GPS speedometer with source and accuracy | Location layer (section 4) and, when connected, OBD speed | Shows a "grant location" action without permission |
+| Trip | Trip computer: distance, moving time, average speed, maximum speed, for the current trip or the running total, each with its own reset; GPS speedometer with source and accuracy | Location layer (section 4) and, when connected, OBD speed | Shows a "grant location" action without permission |
 | Road view | Animated canvas showing speed, rendered only while the vehicle moves | Same as Trip | Same as Trip |
 | Engine | RPM, coolant, battery voltage, intake pressure | OBD-II link (section 9) | Shown in Classic 2, or when OBD is enabled in the other layouts except Classic 1; displays "OBD-II not connected" when idle |
 | Maintenance | Closest service due (oil, tires, filters, battery); opens the maintenance dialog | Settings store | Shows a prompt to set the odometer or record a service when data is missing |
@@ -111,7 +111,10 @@ Rules actually implemented:
 - Nothing is counted below about 2 km/h (0.55 m/s) or across gaps longer than 10 s.
 - A point becomes the new anchor only when it is farther than its reported accuracy (jitter filter).
 - Maximum speed ignores readings that imply an implausible acceleration.
-- State (start time, distance, moving time, max speed) is saved every 10 s and when the view model is cleared, so it survives process death. "Reset trip" starts a new trip.
+- State (start time, distance, moving time, max speed, last movement) is saved every 10 s and when the view model is cleared, so it survives process death.
+- Moving again after 2 hours or more without movement starts a new trip; shorter stops continue the current one. "Reset trip" starts a new trip at any time.
+- A second counter, **Total**, adds up every trip and never restarts on its own. The card has a Trip / Total selector; the reset button acts on the selected counter, and resetting the total asks for confirmation. Neither reset affects the other counter or the odometer.
+- Data saved by versions without a total becomes the total on first start.
 - Displayed speed comes from OBD while the adapter is connected and answering, otherwise from GPS. Trip distance always uses GPS.
 
 ### 4.3 Units

@@ -180,6 +180,12 @@
     <string name="pinned_add">Add app</string>
     <string name="enter_destination">Enter destination</string>
     <string name="trip_reset">Reset trip</string>
+    <string name="trip_tab_trip">Trip</string>
+    <string name="trip_tab_total">Total</string>
+    <string name="trip_total_reset">Reset total</string>
+    <string name="trip_total_reset_title">Reset the total?</string>
+    <string name="trip_total_reset_message">The accumulated distance, time and speeds will be erased. The current trip and the odometer are kept.</string>
+    <string name="action_cancel">Cancel</string>
     <string name="trip_distance">Distance</string>
     <string name="trip_avg_speed">Avg. speed</string>
     <string name="weather_title">WEATHER</string>

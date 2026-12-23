@@ -151,8 +151,54 @@ class TripTrackerTest {
         assertEquals(84.0, fake.state.distanceM, 0.001)
     }
 
+    private fun oldTrip() = TripTracker(
+        TripState(startMs = 7L, distanceM = 1_000_000.0, movingMs = 100_000_000L, maxSpeedMps = 40f, lastMovingMs = WALL),
+    )
+
+    @Test
+    fun `moving again after a long stop starts a new trip with its own average`() {
+        val now = WALL + 2 * HOUR_MS
+        val resumed = oldTrip()
+        resumed.onLocation(fix(0, 0.0, speed = 20f), now)
+        assertEquals(1_000_000.0, resumed.state.distanceM, 0.0)
+        for (second in 1..10) resumed.onLocation(fix(second * 1_000L, second * 20.0, speed = 20f), now + second * 1_000L)
+        assertEquals(now + 1_000L, resumed.state.startMs)
+        assertEquals(200.0, resumed.state.distanceM, 1.0)
+        assertEquals(20.0, resumed.state.averageSpeedMps, 0.1)
+        assertEquals(20f, resumed.state.maxSpeedMps, 0.001f)
+    }
+
+    @Test
+    fun `a total keeps accumulating after a long stop until it is reset`() {
+        val total = TripTracker(oldTrip().state, newTripAfterMs = null)
+        for (second in 0..1) total.onLocation(fix(second * 1_000L, second * 10.0), WALL + 48 * HOUR_MS)
+        assertEquals(7L, total.state.startMs)
+        assertEquals(1_000_010.0, total.state.distanceM, 1.0)
+        assertEquals(TripState(startMs = 99L), total.reset(nowMs = 99L))
+    }
+
+    @Test
+    fun `a short stop continues the same trip`() {
+        val resumed = oldTrip()
+        for (second in 0..1) resumed.onLocation(fix(second * 1_000L, second * 10.0), WALL + HOUR_MS)
+        assertEquals(7L, resumed.state.startMs)
+        assertEquals(1_000_010.0, resumed.state.distanceM, 1.0)
+    }
+
+    @Test
+    fun `a clock that boots in the past starts the new trip once it syncs`() {
+        val resumed = oldTrip()
+        for (second in 0..1) resumed.onLocation(fix(second * 1_000L, second * 10.0), 1_000L)
+        assertEquals(7L, resumed.state.startMs)
+        resumed.onLocation(fix(2_000, 20.0), WALL + 3 * HOUR_MS)
+        assertEquals(WALL + 3 * HOUR_MS, resumed.state.startMs)
+        assertEquals(10.0, resumed.state.distanceM, 1.0)
+    }
+
     private companion object {
         const val T0 = 100_000L
         const val METERS_PER_DEGREE = 111_195.0
+        const val WALL = 1_700_000_000_000L
+        const val HOUR_MS = 3_600_000L
     }
 }

@@ -80,12 +80,16 @@ enum class HomeLayout { ORIGINAL, CLASSIC, MAP_FIRST, MINIMAL, MEDIA, DOCK, RAIL
 /** Which card the home dashboard shows in the trip slot: the trip computer or the decorative road view. */
 enum class TripCardMode { TRIP_COMPUTER, ROAD_VIEW }
 
-/** Persisted trip computer state: start time, summed distance, time spent moving and top speed. */
+/**
+ * Persisted trip computer state: start time, summed distance, time spent moving, top speed and the
+ * wall-clock time of the last counted movement ([lastMovingMs], 0 when the trip has not moved yet).
+ */
 data class TripState(
     val startMs: Long,
     val distanceM: Double = 0.0,
     val movingMs: Long = 0L,
     val maxSpeedMps: Float = 0f,
+    val lastMovingMs: Long = 0L,
 ) {
     /** Average speed while moving, in metres per second. */
     val averageSpeedMps: Double
@@ -93,6 +97,36 @@ data class TripState(
 
     private companion object {
         const val MS_PER_SECOND = 1000.0
+    }
+}
+
+/** The two independent trip counters: the current [trip] and the running [total]. */
+data class TripCounters(val trip: TripState, val total: TripState)
+
+/** Preference keys of one persisted [TripState], all starting with [prefix]. */
+private class TripKeys(prefix: String) {
+    val start = longPreferencesKey("${prefix}_start_ms")
+    val distance = doublePreferencesKey("${prefix}_distance_m")
+    val moving = longPreferencesKey("${prefix}_moving_ms")
+    val maxSpeed = floatPreferencesKey("${prefix}_max_speed_mps")
+    val lastMoving = longPreferencesKey("${prefix}_last_moving_ms")
+
+    fun read(prefs: Preferences): TripState? = prefs[start]?.let {
+        TripState(
+            startMs = it,
+            distanceM = prefs[distance] ?: 0.0,
+            movingMs = prefs[moving] ?: 0L,
+            maxSpeedMps = prefs[maxSpeed] ?: 0f,
+            lastMovingMs = prefs[lastMoving] ?: 0L,
+        )
+    }
+
+    fun write(prefs: MutablePreferences, state: TripState) {
+        prefs[start] = state.startMs
+        prefs[distance] = state.distanceM
+        prefs[moving] = state.movingMs
+        prefs[maxSpeed] = state.maxSpeedMps
+        prefs[lastMoving] = state.lastMovingMs
     }
 }
 
@@ -180,10 +214,8 @@ class SettingsRepository(private val context: Context) {
         val musicApp = stringPreferencesKey("last_music_app")
         val lat = doublePreferencesKey("last_lat")
         val lon = doublePreferencesKey("last_lon")
-        val tripStart = longPreferencesKey("trip_start_ms")
-        val tripDistance = doublePreferencesKey("trip_distance_m")
-        val tripMoving = longPreferencesKey("trip_moving_ms")
-        val tripMaxSpeed = floatPreferencesKey("trip_max_speed_mps")
+        val trip = TripKeys("trip")
+        val tripTotal = TripKeys("trip_total")
         val autoStartBoot = longPreferencesKey("auto_start_boot_id")
         val obdEnabled = booleanPreferencesKey("obd_enabled")
         val obdAdapter = stringPreferencesKey("obd_adapter")
@@ -268,29 +300,27 @@ class SettingsRepository(private val context: Context) {
         it[Keys.lon] = lon
     }
 
-    /** Reads the saved trip, starting a fresh one (and persisting it) when none exists. */
-    suspend fun loadTrip(nowMs: Long): TripState {
+    /**
+     * Reads the saved trip and running total, starting fresh ones at [nowMs] when none exist.
+     *
+     * Versions without a total never ended a trip, so what they saved becomes the total. A trip saved
+     * without its last movement comes from those versions and is started over.
+     */
+    suspend fun loadTrips(nowMs: Long): TripCounters {
         val prefs = context.dataStore.data.first()
-        val start = prefs[Keys.tripStart]
-        if (start == null) {
-            val fresh = TripState(startMs = nowMs)
-            saveTrip(fresh)
-            return fresh
-        }
-        return TripState(
-            startMs = start,
-            distanceM = prefs[Keys.tripDistance] ?: 0.0,
-            movingMs = prefs[Keys.tripMoving] ?: 0L,
-            maxSpeedMps = prefs[Keys.tripMaxSpeed] ?: 0f,
+        val saved = Keys.trip.read(prefs)
+        val counters = TripCounters(
+            trip = saved?.takeIf { prefs[Keys.trip.lastMoving] != null } ?: TripState(startMs = nowMs),
+            total = Keys.tripTotal.read(prefs) ?: saved ?: TripState(startMs = nowMs),
         )
+        saveTrips(counters)
+        return counters
     }
 
-    /** Persists the trip so it survives process death. */
-    suspend fun saveTrip(trip: TripState) = write {
-        it[Keys.tripStart] = trip.startMs
-        it[Keys.tripDistance] = trip.distanceM
-        it[Keys.tripMoving] = trip.movingMs
-        it[Keys.tripMaxSpeed] = trip.maxSpeedMps
+    /** Persists both counters together so they survive process death. */
+    suspend fun saveTrips(counters: TripCounters) = write {
+        Keys.trip.write(it, counters.trip)
+        Keys.tripTotal.write(it, counters.total)
     }
 
     /** Sets the odometer to [km] now; later trip distance keeps advancing it from this reading. */
