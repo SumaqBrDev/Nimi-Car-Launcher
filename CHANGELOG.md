@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Security
 - Untrusted servers, pages and adapters can no longer crash or stall the launcher: artwork redirects are limited to http(s), OBD replies and HTTP responses are size-capped, and only http(s) radio streams are played.
 - Web pages can open other apps only after a tap in the visible browser, and analytics no longer captures deep links such as the Spotify sign-in callback.
+- Guava is updated to 33.7.2, which fixes a denial of service (CVE-2026-102554) in the version requested by other libraries.
 
 ## [1.0.0] - 2026-11-30
 

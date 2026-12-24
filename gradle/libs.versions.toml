@@ -15,6 +15,7 @@ navigationSdk = "7.9.1"
 places = "6.1.0"
 desugar = "2.1.5"
 junit = "4.13.2"
+guava = "33.7.2-android"
 browser = "1.9.0"
 palette = "1.0.0"
 googleServices = "4.4.4"
@@ -54,6 +55,7 @@ google-googleid = { module = "com.google.android.libraries.identity.googleid:goo
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 desugar-jdk-libs-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

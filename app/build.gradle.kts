@@ -147,5 +147,9 @@ dependencies {
     implementation(libs.google.googleid)
     implementation(libs.kotlinx.coroutines.play.services)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+    constraints {
+        // Firestore, Places and Media3 still request older releases affected by CVE-2026-102554.
+        implementation(libs.guava)
+    }
     testImplementation(libs.junit)
 }
