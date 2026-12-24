@@ -20,9 +20,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.antigravity.nimilauncher.BuildConfig
 import com.antigravity.nimilauncher.data.radio.RadioBrowserApi
+import com.antigravity.nimilauncher.data.readBytesCapped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -94,48 +94,8 @@ object ArtLoader {
         return bitmap.asImageBitmap()
     }
 
-    private fun download(start: String): Bitmap? {
-        var target = start
-        repeat(MAX_REDIRECTS + 1) {
-            val connection = try {
-                URL(target).openConnection() as HttpURLConnection
-            } catch (_: IOException) {
-                return null
-            }
-            try {
-                connection.instanceFollowRedirects = false
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.setRequestProperty("User-Agent", RadioBrowserApi.USER_AGENT)
-                val code = connection.responseCode
-                if (code in REDIRECT_CODES) {
-                    target = connection.getHeaderField("Location")
-                        ?.let { URL(URL(target), it).toString() }
-                        ?: return null
-                    return@repeat
-                }
-                if (code != HttpURLConnection.HTTP_OK) return null
-                return decode(connection.inputStream.use { readLimited(it) } ?: return null)
-            } catch (_: IOException) {
-                return null
-            } finally {
-                connection.disconnect()
-            }
-        }
-        return null
-    }
-
-    private fun readLimited(stream: java.io.InputStream): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(8 * 1024)
-        while (true) {
-            val read = stream.read(buffer)
-            if (read < 0) break
-            out.write(buffer, 0, read)
-            if (out.size() > MAX_DOWNLOAD_BYTES) return null
-        }
-        return out.toByteArray()
-    }
+    private fun download(start: String): Bitmap? =
+        fetchBytes(start, MAX_DOWNLOAD_BYTES, TIMEOUT_MS, MAX_REDIRECTS)?.let(::decode)
 
     private fun decode(bytes: ByteArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -146,14 +106,51 @@ object ArtLoader {
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
+}
 
-    private val REDIRECT_CODES = setOf(
-        HttpURLConnection.HTTP_MOVED_PERM,
-        HttpURLConnection.HTTP_MOVED_TEMP,
-        HttpURLConnection.HTTP_SEE_OTHER,
-        307,
-        308,
-    )
+private val REDIRECT_CODES = setOf(
+    HttpURLConnection.HTTP_MOVED_PERM,
+    HttpURLConnection.HTTP_MOVED_TEMP,
+    HttpURLConnection.HTTP_SEE_OTHER,
+    307,
+    308,
+)
+
+/**
+ * Downloads [start], following at most [maxRedirects] redirects across protocols. Every hop must be http(s),
+ * since the server chooses the redirect target. Null on any failure or when the body exceeds [maxBytes].
+ */
+internal fun fetchBytes(start: String, maxBytes: Int, timeoutMs: Int, maxRedirects: Int): ByteArray? {
+    var target = start
+    repeat(maxRedirects + 1) {
+        val connection = try {
+            val url = URL(target)
+            if (url.protocol != "http" && url.protocol != "https") return null
+            url.openConnection() as HttpURLConnection
+        } catch (_: IOException) {
+            return null
+        }
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
+            connection.setRequestProperty("User-Agent", RadioBrowserApi.USER_AGENT)
+            val code = connection.responseCode
+            if (code in REDIRECT_CODES) {
+                target = connection.getHeaderField("Location")
+                    ?.let { URL(URL(target), it).toString() }
+                    ?: return null
+                return@repeat
+            }
+            if (code != HttpURLConnection.HTTP_OK) return null
+            return connection.inputStream.use { it.readBytesCapped(maxBytes) }
+        } catch (_: IOException) {
+            return null
+        } finally {
+            connection.disconnect()
+        }
+    }
+    return null
 }
 
 /** Where a `String` artwork model is loaded from. */

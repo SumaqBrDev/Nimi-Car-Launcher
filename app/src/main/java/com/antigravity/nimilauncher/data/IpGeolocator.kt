@@ -30,7 +30,8 @@ class IpGeolocator {
             connection.readTimeout = TIMEOUT_MS
             connection.setRequestProperty("Accept", "application/json")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val body = connection.inputStream.use { it.readBytesCapped(MAX_RESPONSE_BYTES) } ?: return null
+            val json = JSONObject(body.decodeToString())
             if (json.optBoolean("error", false) || !json.optBoolean("success", true)) return null
             if (!json.has("latitude") || !json.has("longitude")) return null
             val lat = json.getDouble("latitude")

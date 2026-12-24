@@ -76,6 +76,8 @@ class App : Application() {
             projectToken = BuildConfig.POSTHOG_API_KEY,
             host = BuildConfig.POSTHOG_HOST,
         )
+        // The Spotify redirect URL carries the authorization code; never send it to analytics.
+        config.captureDeepLinks = false
         PostHogAndroid.setup(this, config)
     }
 }

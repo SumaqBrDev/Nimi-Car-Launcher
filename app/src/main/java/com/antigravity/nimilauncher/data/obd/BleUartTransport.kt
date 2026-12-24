@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,6 +32,7 @@ private const val CONNECT_TIMEOUT_MS = 10_000L
 private const val STEP_TIMEOUT_MS = 5_000L
 private const val WRITE_CHUNK_BYTES = 20
 private const val UNACKED_WRITE_GAP_MS = 20L
+private const val MAX_PENDING_CHUNKS = 256
 
 private fun BluetoothGattCharacteristic.canNotify(): Boolean =
     properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
@@ -52,7 +54,8 @@ class BleUartTransport(
     private var gatt: BluetoothGatt? = null
     private var writeEndpoint: BluetoothGattCharacteristic? = null
     private val buffer = PromptBuffer()
-    private val incoming = Channel<String>(Channel.UNLIMITED)
+    // Bounded so a streaming adapter cannot exhaust memory between reads; stale chunks are dropped first.
+    private val incoming = Channel<String>(MAX_PENDING_CHUNKS, BufferOverflow.DROP_OLDEST)
     private val connected = CompletableDeferred<Unit>()
     private val servicesFound = CompletableDeferred<Unit>()
     private var descriptorWritten = CompletableDeferred<Int>()
@@ -198,9 +201,9 @@ class BleUartTransport(
 
     override fun drain() {
         buffer.clear()
-        while (incoming.tryReceive().isSuccess) {
-            // Dropping late notifications.
-        }
+        // Drop late notifications; bounded so a streaming adapter cannot hold the caller.
+        var dropped = 0
+        while (dropped < MAX_PENDING_CHUNKS && incoming.tryReceive().isSuccess) dropped++
     }
 
     override fun close() {

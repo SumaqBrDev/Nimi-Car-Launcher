@@ -84,7 +84,7 @@ class RadioStore(private val context: Context) {
                     bitrate = o.optInt("bitrate"),
                     votes = o.optInt("votes"),
                     clickCount = o.optInt("clicks"),
-                ).takeIf { it.uuid.isNotBlank() && it.streamUrl.isNotBlank() }
+                ).takeIf { it.uuid.isNotBlank() && isWebStreamUrl(it.streamUrl) }
             }
         } catch (_: JSONException) {
             emptyList()

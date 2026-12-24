@@ -2,12 +2,12 @@ package com.antigravity.nimilauncher.ui
 
 import android.annotation.SuppressLint
 import android.app.Application
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -93,7 +93,13 @@ class WebViewModel(application: Application) : AndroidViewModel(application) {
             val uri = request.url
             val scheme = uri.scheme?.lowercase()
             if (scheme == "http" || scheme == "https") return false
-            if (scheme in FORWARDED_SCHEMES) openExternally(uri)
+            val allowed = mayLeaveApp(
+                isForMainFrame = request.isForMainFrame,
+                hasGesture = request.hasGesture(),
+                isShown = view.isShown,
+                isWindowVisible = view.windowVisibility == View.VISIBLE,
+            )
+            if (allowed && scheme in FORWARDED_SCHEMES) openExternally(uri)
             return true
         }
     }
@@ -167,8 +173,8 @@ class WebViewModel(application: Application) : AndroidViewModel(application) {
      * and selector are dropped and the BROWSABLE category is required, so a page cannot reach private activities.
      */
     private fun openExternally(uri: Uri) {
-        val intent = try {
-            if (uri.scheme.equals("intent", ignoreCase = true)) {
+        ignoringBadLink {
+            val intent = if (uri.scheme.equals("intent", ignoreCase = true)) {
                 Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
                     component = null
                     selector = null
@@ -177,15 +183,7 @@ class WebViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 Intent(Intent.ACTION_VIEW, uri)
             }
-        } catch (_: URISyntaxException) {
-            return
-        }
-        try {
             getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            // No handler for this scheme: ignore the navigation.
-        } catch (_: SecurityException) {
-            // The target refuses external callers: ignore the navigation.
         }
     }
 
@@ -206,3 +204,25 @@ class WebViewModel(application: Application) : AndroidViewModel(application) {
         val FORWARDED_SCHEMES = setOf("tel", "mailto", "geo", "market", "intent")
     }
 }
+
+/**
+ * Runs [open] for a page-supplied link, ignoring the navigation when it cannot be parsed or launched. Parsing
+ * and launching throw assorted runtime exceptions on hostile input (bad extras, exposed file URIs, no handler).
+ */
+internal inline fun ignoringBadLink(open: () -> Unit) {
+    try {
+        open()
+    } catch (_: URISyntaxException) {
+        // Malformed intent: link.
+    } catch (_: RuntimeException) {
+        // Rejected by the parser or the system.
+    }
+}
+
+/** A page may open another app only from a tap in the top frame of a browser the user can see. */
+internal fun mayLeaveApp(
+    isForMainFrame: Boolean,
+    hasGesture: Boolean,
+    isShown: Boolean,
+    isWindowVisible: Boolean,
+): Boolean = isForMainFrame && hasGesture && isShown && isWindowVisible

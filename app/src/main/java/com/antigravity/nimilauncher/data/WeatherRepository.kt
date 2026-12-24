@@ -36,7 +36,8 @@ class WeatherRepository {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val body = connection.inputStream.use { it.readBytesCapped(MAX_RESPONSE_BYTES) }?.decodeToString()
+                ?: return@withContext null
             val current = JSONObject(body).getJSONObject("current")
             Weather(
                 temperatureC = current.getDouble("temperature_2m"),

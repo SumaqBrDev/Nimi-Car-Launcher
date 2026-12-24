@@ -40,13 +40,21 @@ interface ObdTransport {
 
 private const val POLL_DELAY_MS = 40L
 private const val NANOS_PER_MS = 1_000_000L
+private const val READ_CHUNK = 256
+private const val MAX_REPLY_CHARS = 4 * 1024
+private const val MAX_DRAIN_BYTES = 4 * 1024
 
 /** Accumulates incoming text and cuts it at the prompt. Shared by both transports. */
 internal class PromptBuffer {
     private val text = StringBuilder()
 
+    /** Throws [IOException], discarding the input, when it grows too large without a complete reply. */
     fun append(chunk: String) {
         text.append(chunk)
+        if (text.length > MAX_REPLY_CHARS && text.indexOf(PROMPT.toString()) < 0) {
+            clear()
+            throw IOException("Adapter sent too much data without a prompt")
+        }
     }
 
     fun clear() {
@@ -60,6 +68,38 @@ internal class PromptBuffer {
         val reply = text.substring(0, end)
         text.delete(0, end + 1)
         return reply
+    }
+}
+
+/** Polls [stream] into [buffer] until a reply is complete; the deadline applies even while data keeps coming. */
+internal suspend fun readReply(stream: InputStream, buffer: PromptBuffer, timeoutMs: Long): String {
+    val chunk = ByteArray(READ_CHUNK)
+    val deadlineNs = System.nanoTime() + timeoutMs * NANOS_PER_MS
+    var reply: String? = buffer.takeReply()
+    while (reply == null) {
+        val available = stream.available()
+        if (available > 0) {
+            val count = stream.read(chunk, 0, minOf(available, chunk.size))
+            if (count < 0) throw IOException("Adapter closed the connection")
+            buffer.append(String(chunk, 0, count, Charsets.US_ASCII))
+            reply = buffer.takeReply()
+        }
+        if (reply == null) {
+            if (System.nanoTime() >= deadlineNs) throw ObdTimeoutException("No answer from adapter")
+            if (available <= 0) delay(POLL_DELAY_MS)
+        }
+    }
+    return reply
+}
+
+/** Discards pending input, giving up after a bounded amount so a streaming adapter cannot hold the caller. */
+internal fun discardInput(stream: InputStream) {
+    val sink = ByteArray(READ_CHUNK)
+    var discarded = 0
+    while (discarded < MAX_DRAIN_BYTES && stream.available() > 0) {
+        val count = stream.read(sink, 0, minOf(stream.available(), sink.size))
+        if (count <= 0) return
+        discarded += count
     }
 }
 
@@ -121,32 +161,14 @@ class ClassicSppTransport(
 
     override suspend fun readUntilPrompt(timeoutMs: Long): String {
         val stream = input ?: throw IOException("Not connected")
-        val chunk = ByteArray(READ_CHUNK)
-        val deadlineNs = System.nanoTime() + timeoutMs * NANOS_PER_MS
-        return withContext(Dispatchers.IO) {
-            var reply: String? = buffer.takeReply()
-            while (reply == null) {
-                val available = stream.available()
-                if (available > 0) {
-                    val count = stream.read(chunk, 0, minOf(available, chunk.size))
-                    if (count < 0) throw IOException("Adapter closed the connection")
-                    buffer.append(String(chunk, 0, count, Charsets.US_ASCII))
-                    reply = buffer.takeReply()
-                } else {
-                    if (System.nanoTime() >= deadlineNs) throw ObdTimeoutException("No answer from adapter")
-                    delay(POLL_DELAY_MS)
-                }
-            }
-            reply
-        }
+        return withContext(Dispatchers.IO) { readReply(stream, buffer, timeoutMs) }
     }
 
     override fun drain() {
         buffer.clear()
         val stream = input ?: return
         try {
-            val sink = ByteArray(READ_CHUNK)
-            while (stream.available() > 0) stream.read(sink, 0, minOf(stream.available(), sink.size))
+            discardInput(stream)
         } catch (_: IOException) {
             // A broken stream surfaces on the next read or write.
         }
@@ -165,6 +187,5 @@ class ClassicSppTransport(
 
     private companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-        const val READ_CHUNK = 256
     }
 }

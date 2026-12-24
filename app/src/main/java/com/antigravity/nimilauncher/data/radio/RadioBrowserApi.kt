@@ -26,6 +26,10 @@ data class RadioStation(
             .joinToString(" · ")
 }
 
+/** Station URLs come from a public directory, so only web streams may reach the player. */
+internal fun isWebStreamUrl(url: String): Boolean =
+    url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
 /** A country or genre entry used to browse the directory. */
 data class RadioFacet(val key: String, val label: String, val count: Int)
 
@@ -125,7 +129,7 @@ class RadioBrowserApi {
         val url = streamUrlOf(obj)
         val uuid = obj.optString("stationuuid")
         val name = obj.optString("name").trim()
-        if (url.isBlank() || uuid.isBlank() || name.isEmpty()) return null
+        if (!isWebStreamUrl(url) || uuid.isBlank() || name.isEmpty()) return null
         return RadioStation(
             uuid = uuid,
             name = name,

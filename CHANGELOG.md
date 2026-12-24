@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - During guidance the bottom trip card no longer covers the vehicle arrow or the Google logo.
 - Artwork on short home media cards is no longer drawn under the title and controls.
 
+### Security
+- Untrusted servers, pages and adapters can no longer crash or stall the launcher: artwork redirects are limited to http(s), OBD replies and HTTP responses are size-capped, and only http(s) radio streams are played.
+- Web pages can open other apps only after a tap in the visible browser, and analytics no longer captures deep links such as the Spotify sign-in callback.
+
 ## [1.0.0] - 2026-11-30
 
 First public release, published as open source under a dual license.
