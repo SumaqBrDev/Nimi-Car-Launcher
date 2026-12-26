@@ -70,19 +70,22 @@ class NavUsageRepository(private val auth: AuthRepository, scope: CoroutineScope
     }
 
     /**
-     * Records one billable destination for the signed-in user. A no-op when signed out. The write
-     * is queued locally when offline and is not awaited; failures are logged so navigation is
-     * never affected.
+     * Records [count] billable destinations for the signed-in user, one write each because
+     * `firestore.rules` only accepts increments of one. A no-op when signed out. The writes are
+     * queued locally when offline and are not awaited; failures are logged so navigation is never
+     * affected.
      */
-    fun recordBillableDestination() {
+    fun recordBillableDestinations(count: Int) {
         val uid = auth.user.value?.uid ?: return
         val ref = document(uid) ?: return
         val data = mapOf(
             FIELD_COUNTS to mapOf(NavUsageMonth.key(Instant.now()) to FieldValue.increment(1)),
             FIELD_UPDATED_AT to FieldValue.serverTimestamp(),
         )
-        ref.set(data, SetOptions.merge()).addOnFailureListener { e ->
-            Log.e(TAG, "Could not record destination", e)
+        repeat(count) {
+            ref.set(data, SetOptions.merge()).addOnFailureListener { e ->
+                Log.e(TAG, "Could not record destination", e)
+            }
         }
     }
 

@@ -84,12 +84,18 @@ The built-in Google map needs internet. **Travel plans** keeps your stops on the
 1. Install **Organic Maps** on the head unit. With the Play Store, install it from there. Without it, download the APK from <https://organicmaps.app/> (or its GitHub releases) and install it like Nimi. Nimi works with either version.
 2. Open Organic Maps and download **every region** you will drive through, including the ones on the way. Turn on a voice for guidance if your head unit has one.
 3. In Nimi, open **Navigate > Travel plans**.
-4. Tap **Import file** for a GPX, KML or KMZ file (Google My Maps and Organic Maps can export them), or **New plan** and **Add stop**. A stop accepts coordinates such as `-13.1631, -72.5450` or a full Google Maps link. Short links (`maps.app.goo.gl`) need internet: open them first and copy the coordinates.
+4. Tap **Import file** for a GPX, KML or KMZ file (Google My Maps and Organic Maps can export them), or **New plan** and **Add stop**. Type a place or town, press **Search places** and pick a result. Or choose **Coordinates or link**, which accepts coordinates such as `-13.1631, -72.5450` or a full Google Maps link. Short links (`maps.app.goo.gl`) need internet: open them first and copy the coordinates.
 5. **Test it**: turn off the internet, restart the head unit, open the plan and press **Navigate**.
 
 **Keep your original GPX or KML files.** Plans live only inside Nimi: uninstalling Nimi or clearing its data erases them.
 
 On the road, the top card shows the next stop. Tap a stop to mark it as visited.
+
+**Save a trip from the built-in map**: while a route is running, tap **Save to travel plans**, search for the destination, pick the matching point and choose a new trip or a day of an existing one. A new trip also gets your current position as a first stop, already visited. A warning appears when the chosen point is more than 2 km from the destination on the map.
+
+**Show route on map** (whole trip, or the map button of a day) guides you through the unvisited stops on the built-in map, at most 25 at a time. It opens with the whole route in view; the arrow button goes back to following the car. It needs internet, and Google may charge for each destination, so it asks first. Stops you reach are marked as visited; if the car is switched off, press it again to continue with the rest.
+
+**Search and privacy**: the search uses the public Photon server with data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors, ODbL). When you press search, it receives your text and an approximate position (at most about 11 km precision), never your exact location.
 
 What happens after **Navigate**: when Nimi has a recent GPS position, Organic Maps draws the route; tap **Start** and accept starting from your current location. Without a recent position it shows the place; tap **Route to**, then **Start**.
 

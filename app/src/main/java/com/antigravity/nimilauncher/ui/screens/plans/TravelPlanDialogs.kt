@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.antigravity.nimilauncher.R
+import com.antigravity.nimilauncher.data.DeviceLocation
+import com.antigravity.nimilauncher.data.DistanceUnit
+import com.antigravity.nimilauncher.data.plans.MAX_WAYPOINTS
+import com.antigravity.nimilauncher.data.plans.OsmPlace
+import com.antigravity.nimilauncher.data.plans.PlanRoute
+import com.antigravity.nimilauncher.data.plans.SearchPoint
+import com.antigravity.nimilauncher.data.plans.TravelPlan
+import com.antigravity.nimilauncher.data.plans.route
 import com.antigravity.nimilauncher.data.plans.CoordinateParser
 import com.antigravity.nimilauncher.data.plans.CoordinateResult
 import com.antigravity.nimilauncher.data.plans.MAX_NAME_LENGTH
@@ -53,7 +62,9 @@ import com.antigravity.nimilauncher.data.plans.newId
 import com.antigravity.nimilauncher.data.plans.newPlan
 import com.antigravity.nimilauncher.data.plans.open
 import com.antigravity.nimilauncher.data.plans.update
+import com.antigravity.nimilauncher.navigation.Destination
 import com.antigravity.nimilauncher.ui.components.AutoTextField
+import com.antigravity.nimilauncher.ui.components.SegmentedChoice
 import com.antigravity.nimilauncher.ui.components.PrimaryButton
 import com.antigravity.nimilauncher.ui.components.RoundIconButton
 import com.antigravity.nimilauncher.ui.components.SecondaryButton
@@ -72,6 +83,9 @@ internal sealed interface PlanDialogState {
     data class AddStop(val planId: String, val dayId: String) : PlanDialogState
     data class StopOptions(val planId: String, val stopId: String) : PlanDialogState
     data class DeleteStop(val planId: String, val stopId: String, val name: String) : PlanDialogState
+
+    /** Confirmation before requesting a route; a null [dayId] means the whole plan. */
+    data class ShowRoute(val planId: String, val dayId: String?) : PlanDialogState
 }
 
 /** Renders the open dialog. [onShow] replaces it, or closes it with null. */
@@ -80,8 +94,11 @@ internal fun PlanDialogs(
     state: PlanDialogState,
     plans: TravelPlans,
     navigation: StopNavigation,
+    location: DeviceLocation?,
+    distanceUnit: DistanceUnit,
     onEdit: ((TravelPlans) -> TravelPlans) -> Unit,
     onImport: () -> Unit,
+    onRoute: (List<Destination>) -> Unit,
     onShow: (PlanDialogState?) -> Unit,
 ) {
     val close = { onShow(null) }
@@ -118,8 +135,18 @@ internal fun PlanDialogs(
             message = stringResource(R.string.plans_delete_day_message, state.title),
             onDismiss = close,
         ) { apply { all -> all.update(state.planId) { it.deleteDay(state.dayId) } } }
-        is PlanDialogState.AddStop -> AddStopDialog(close) { stop ->
-            apply { all -> all.update(state.planId) { it.addStop(state.dayId, stop) } }
+        is PlanDialogState.AddStop -> {
+            val previous = plans.plans.firstOrNull { it.id == state.planId }?.lastStopUpTo(state.dayId)
+            val near = previous?.let { SearchPoint(it.lat, it.lon) } ?: deviceBias(location)
+            AddStopDialog(near, distanceUnit, close) { stop ->
+                apply { all -> all.update(state.planId) { it.addStop(state.dayId, stop) } }
+            }
+        }
+        is PlanDialogState.ShowRoute -> plans.plans.firstOrNull { it.id == state.planId }?.let { plan ->
+            RouteDialog(plan.route(state.dayId), close) { destinations ->
+                close()
+                onRoute(destinations)
+            }
         }
         is PlanDialogState.StopOptions -> StopOptionsDialog(state, plans, navigation, onEdit, onShow)
         is PlanDialogState.DeleteStop -> ConfirmDelete(
@@ -231,45 +258,144 @@ private fun StopOptionsDialog(
     }
 }
 
-/** Name plus pasted coordinates; the dialog stays open with an explanation when they cannot be read. */
+/** States how many destinations Google will be asked for, so that nothing is billed by surprise. */
 @Composable
-private fun AddStopDialog(onDismiss: () -> Unit, onAdd: (TravelStop) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var coordinates by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<Int?>(null) }
+private fun RouteDialog(route: PlanRoute, onDismiss: () -> Unit, onConfirm: (List<Destination>) -> Unit) {
+    PlanDialog(stringResource(R.string.plans_show_route), onDismiss) {
+        Text(
+            text = stringResource(R.string.plans_route_message, route.destinations.size),
+            color = Auto.colors.text,
+            fontSize = 18.sp,
+        )
+        if (route.truncated) {
+            Text(
+                text = stringResource(R.string.plans_route_truncated, MAX_WAYPOINTS),
+                color = Auto.colors.danger,
+                fontSize = 18.sp,
+            )
+        }
+        DialogButtons(stringResource(R.string.plans_route_confirm), onDismiss) { onConfirm(route.destinations) }
+    }
+}
+
+/** The stop a new one in [dayId] would follow: the last one of that day or of the days before it. */
+private fun TravelPlan.lastStopUpTo(dayId: String): TravelStop? {
+    val index = days.indexOfFirst { it.id == dayId }
+    return days.take(index + 1).flatMap { it.stops }.lastOrNull()
+        ?: days.flatMap { it.stops }.lastOrNull()
+}
+
+/** A new stop, searched in OpenStreetMap or typed as coordinates. */
+@Composable
+private fun AddStopDialog(
+    near: SearchPoint?,
+    distanceUnit: DistanceUnit,
+    onDismiss: () -> Unit,
+    onAdd: (TravelStop) -> Unit,
+) {
+    var manual by rememberSaveable { mutableStateOf(false) }
     PlanDialog(stringResource(R.string.plans_add_stop), onDismiss) {
+        SegmentedChoice(
+            options = listOf(false, true),
+            selected = manual,
+            label = { stringResource(if (it) R.string.plans_mode_manual else R.string.plans_mode_search) },
+            onSelect = { manual = it },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (manual) ManualStopFields(onDismiss, onAdd) else SearchStopFields(near, distanceUnit, onDismiss, onAdd)
+    }
+}
+
+/** Search, pick a result, then adjust its name. */
+@Composable
+private fun SearchStopFields(
+    near: SearchPoint?,
+    distanceUnit: DistanceUnit,
+    onDismiss: () -> Unit,
+    onAdd: (TravelStop) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var picked by remember { mutableStateOf<OsmPlace?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    ResetSearchOnClose()
+    val place = picked
+    if (place == null) {
+        PlaceSearchFields(
+            near = near,
+            distanceUnit = distanceUnit,
+            onPick = {
+                picked = it
+                name = it.name
+            },
+            query = query,
+            onQueryChange = { query = it },
+        )
+        SecondaryButton(text = stringResource(R.string.plans_cancel), onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+    } else {
+        PickedPlace(place)
         AutoTextField(
             value = name,
-            onValueChange = { name = it },
+            onValueChange = { name = it.take(MAX_NAME_LENGTH) },
             placeholder = stringResource(R.string.plans_stop_name_hint),
             modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
-        AutoTextField(
-            value = coordinates,
-            onValueChange = {
-                coordinates = it
-                error = null
-            },
-            placeholder = stringResource(R.string.plans_coordinates_hint),
+        DialogButtons(stringResource(R.string.action_save), onDismiss) {
+            onAdd(TravelStop(newId(), name.trim().ifEmpty { place.name }, place.lat, place.lon))
+        }
+        SecondaryButton(
+            text = stringResource(R.string.plans_search_again),
+            onClick = { picked = null },
             modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
         )
-        Text(
-            text = stringResource(error ?: R.string.plans_coordinates_help),
-            color = if (error == null) Auto.colors.textMuted else Auto.colors.danger,
-            fontSize = 16.sp,
-        )
-        DialogButtons(stringResource(R.string.plans_add_stop), onDismiss) {
-            when (val result = CoordinateParser.parse(coordinates)) {
-                is CoordinateResult.Ok -> {
-                    val label = name.trim().take(MAX_NAME_LENGTH)
-                        .ifEmpty { NavLinks.coordinates(result.lat, result.lon) }
-                    onAdd(TravelStop(newId(), label, result.lat, result.lon))
-                }
-                CoordinateResult.ShortLink -> error = R.string.plans_error_short_link
-                CoordinateResult.Invalid -> error = R.string.plans_error_coordinates
+    }
+}
+
+/** The chosen search result with the OpenStreetMap credit. */
+@Composable
+internal fun PickedPlace(place: OsmPlace) {
+    Text(text = place.name, color = Auto.colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    if (place.detail.isNotEmpty()) Text(text = place.detail, color = Auto.colors.textMuted, fontSize = 15.sp)
+    Text(text = stringResource(R.string.osm_attribution), color = Auto.colors.textMuted, fontSize = 13.sp)
+}
+
+/** Name plus pasted coordinates; the dialog stays open with an explanation when they cannot be read. */
+@Composable
+private fun ManualStopFields(onDismiss: () -> Unit, onAdd: (TravelStop) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var coordinates by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<Int?>(null) }
+    AutoTextField(
+        value = name,
+        onValueChange = { name = it },
+        placeholder = stringResource(R.string.plans_stop_name_hint),
+        modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    )
+    AutoTextField(
+        value = coordinates,
+        onValueChange = {
+            coordinates = it
+            error = null
+        },
+        placeholder = stringResource(R.string.plans_coordinates_hint),
+        modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+    )
+    Text(
+        text = stringResource(error ?: R.string.plans_coordinates_help),
+        color = if (error == null) Auto.colors.textMuted else Auto.colors.danger,
+        fontSize = 16.sp,
+    )
+    DialogButtons(stringResource(R.string.plans_add_stop), onDismiss) {
+        when (val result = CoordinateParser.parse(coordinates)) {
+            is CoordinateResult.Ok -> {
+                val label = name.trim().take(MAX_NAME_LENGTH)
+                    .ifEmpty { NavLinks.coordinates(result.lat, result.lon) }
+                onAdd(TravelStop(newId(), label, result.lat, result.lon))
             }
+            CoordinateResult.ShortLink -> error = R.string.plans_error_short_link
+            CoordinateResult.Invalid -> error = R.string.plans_error_coordinates
         }
     }
 }
@@ -316,7 +442,7 @@ private fun DialogButtons(confirm: String, onDismiss: () -> Unit, onConfirm: () 
 
 /** Scrollable themed dialog, wide enough for landscape head units. */
 @Composable
-private fun PlanDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun PlanDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val colors = Auto.colors
     val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

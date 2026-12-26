@@ -233,6 +233,7 @@
     <string name="nav_calculating">Calculating route…</string>
     <string name="nav_rerouting">Rerouting…</string>
     <string name="nav_recenter">Recenter map</string>
+    <string name="nav_overview">Show whole route</string>
     <string name="nav_mute">Mute voice guidance</string>
     <string name="nav_unmute">Unmute voice guidance</string>
     <string name="nav_stop">Stop navigation</string>
@@ -253,7 +254,7 @@
     <string name="nav_error_address_not_found">That address could not be found.</string>
     <string name="nav_error_terms">Navigation needs you to accept the Google terms of service.</string>
     <string name="nav_error_key_rejected">Google rejected the API key. Check the enabled APIs and key restrictions.</string>
-    <string name="nav_error_network">No connection. Navigation could not start.</string>
+    <string name="nav_error_network">No connection. Navigation could not start. Without internet, open Travel plans and use Organic Maps.</string>
     <string name="nav_error_location_permission">Navigation needs precise location access.</string>
     <string name="nav_error_no_route">No route was found to that destination.</string>
     <string name="nav_error_generic">Navigation could not start.</string>
@@ -481,6 +482,25 @@
     <string name="plans_delete_day">Delete day</string>
     <string name="plans_delete_day_message">Delete \"%1$s\" and its stops?</string>
     <string name="plans_add_stop">Add stop</string>
+    <string name="plans_mode_search">Search</string>
+    <string name="plans_mode_manual">Coordinates or link</string>
+    <string name="plans_search_hint">Place or town</string>
+    <string name="plans_search">Search places</string>
+    <string name="plans_search_again">Back to results</string>
+    <string name="plans_search_offline">Search needs internet. Without it, type coordinates, or navigate to saved stops with Organic Maps.</string>
+    <string name="plans_search_busy">The search server is receiving too many requests. Wait a moment and try again.</string>
+    <string name="plans_search_server">The search server failed (code %1$d). Try again later.</string>
+    <string name="osm_attribution" translatable="false">© OpenStreetMap contributors</string>
+    <string name="plans_save_trip">Save to travel plans</string>
+    <string name="plans_save_help">Type the place or town, search and pick the matching point. Each result shows its distance to the map destination. The OpenStreetMap point is what gets saved.</string>
+    <string name="plans_mismatch">Warning: this point is %1$s from the destination on the map.</string>
+    <string name="plans_trip_name_hint">Trip name</string>
+    <string name="plans_start_name">Start</string>
+    <string name="plans_trip_saved">Saved to travel plans.</string>
+    <string name="plans_show_route">Show route on map</string>
+    <string name="plans_route_message">Google will be asked for a route. Destinations requested: %1$d. An internet connection is needed.</string>
+    <string name="plans_route_truncated">Only the first %1$d destinations are included.</string>
+    <string name="plans_route_confirm">Show route</string>
     <string name="plans_stop_name_hint">Stop name</string>
     <string name="plans_coordinates_hint">Coordinates or Google Maps link</string>
     <string name="plans_coordinates_help">For example: -13.163100, -72.545000</string>

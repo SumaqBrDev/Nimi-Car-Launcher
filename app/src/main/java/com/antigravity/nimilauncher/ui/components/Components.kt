@@ -188,25 +188,27 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
 ) {
     val colors = Auto.colors
+    val content = if (enabled) colors.text else colors.textMuted
     Row(
         modifier = modifier
             .heightIn(min = TouchTarget)
             .clip(RoundedCornerShape(20.dp))
             .background(colors.surfaceHigh)
-            .tappable(onClick = onClick)
+            .tappable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = colors.text)
+            Icon(icon, contentDescription = null, tint = content)
             Spacer(Modifier.width(10.dp))
         }
         Text(
             text = text,
-            color = colors.text,
+            color = content,
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -225,6 +227,7 @@ fun RoundIconButton(
     filled: Boolean = false,
     size: androidx.compose.ui.unit.Dp = TouchTarget,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val colors = Auto.colors
     Box(
@@ -232,13 +235,17 @@ fun RoundIconButton(
             .size(size)
             .clip(CircleShape)
             .background(if (filled) colors.accent else colors.surfaceHigh)
-            .tappable(onLongClick = onLongClick, onClick = onClick),
+            .tappable(enabled = enabled, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (filled) colors.onAccent else colors.text,
+            tint = when {
+                !enabled -> colors.textMuted
+                filled -> colors.onAccent
+                else -> colors.text
+            },
             modifier = Modifier.size(size * 0.46f),
         )
     }

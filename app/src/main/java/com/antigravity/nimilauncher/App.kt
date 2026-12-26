@@ -9,6 +9,8 @@ import com.antigravity.nimilauncher.data.NavUsageRepository
 import com.antigravity.nimilauncher.data.SettingsRepository
 import com.antigravity.nimilauncher.data.plans.PlanRepository
 import com.antigravity.nimilauncher.data.plans.PlanStore
+import com.antigravity.nimilauncher.data.plans.setVisited
+import com.antigravity.nimilauncher.data.plans.update
 import com.antigravity.nimilauncher.data.obd.ObdRepository
 import com.antigravity.nimilauncher.data.demo.DemoObdFeed
 import com.antigravity.nimilauncher.data.demo.DemoSpotifySource
@@ -45,7 +47,11 @@ class App : Application() {
     val obd: ObdRepository by lazy { ObdRepository(this, settings, appScope, DemoObdFeed.readings().takeIf { BuildConfig.DEMO_MODE }) }
 
     /** Owner of the Google Navigator; keeps guidance alive across launcher tabs. */
-    val navigation: NavController by lazy { NavController(this, appScope, navUsage) }
+    val navigation: NavController by lazy {
+        NavController(this, appScope, navUsage) { reached ->
+            travelPlans.update { all -> all.update(reached.planId) { it.setVisited(reached.stopId, true) } }
+        }
+    }
 
     /** Google sign-in via Credential Manager and Firebase; inert without google-services.json. */
     val auth: AuthRepository by lazy { AuthRepository(this) }

@@ -18,13 +18,14 @@ object PlanCodec {
                             "id" to day.id,
                             "title" to day.title,
                             "stops" to day.stops.map { stop ->
-                                mapOf(
-                                    "id" to stop.id,
-                                    "name" to stop.name,
-                                    "lat" to stop.lat,
-                                    "lon" to stop.lon,
-                                    "visited" to stop.visited,
-                                )
+                                buildMap {
+                                    put("id", stop.id)
+                                    put("name", stop.name)
+                                    put("lat", stop.lat)
+                                    put("lon", stop.lon)
+                                    put("visited", stop.visited)
+                                    stop.googlePlaceId?.let { put("googlePlaceId", it) }
+                                }
                             },
                         )
                     },
@@ -59,7 +60,21 @@ object PlanCodec {
         val lat: Double = source.field("lat")
         val lon: Double = source.field("lon")
         require(validCoordinates(lat, lon)) { "Coordinates out of range" }
-        return TravelStop(source.field("id"), source.field("name"), lat, lon, source.field("visited"))
+        return TravelStop(
+            source.field("id"),
+            source.field("name"),
+            lat,
+            lon,
+            source.field("visited"),
+            placeId(source["googlePlaceId"]),
+        )
+    }
+
+    /** Absent in files written before place IDs were kept. */
+    private fun placeId(value: Any?): String? {
+        if (value == null) return null
+        require(value is String && value.isNotBlank() && value.length <= MAX_PLACE_ID_LENGTH) { "Bad place ID" }
+        return value
     }
 
     private fun Any?.asObject(): Map<*, *> = requireNotNull(this as? Map<*, *>) { "Object expected" }

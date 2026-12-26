@@ -32,6 +32,34 @@ class PlanStorageTest {
         assertEquals(TravelPlans(), PlanCodec.decode(PlanCodec.encode(TravelPlans())))
     }
 
+    private fun withPlaceId(placeId: String?) = TravelPlans(
+        activeId = "p",
+        plans = listOf(
+            TravelPlan("p", "P", listOf(TravelDay("d", "", listOf(TravelStop("s", "A", 1.0, 2.0, false, placeId))))),
+        ),
+    )
+
+    @Test
+    fun codecKeepsPlaceIdsAndReadsFilesWithoutThem() {
+        val kept = withPlaceId("ChIJ-abc")
+        assertEquals(kept, PlanCodec.decode(PlanCodec.encode(kept)))
+        val old = """{"version":1,"activeId":"p","plans":[{"id":"p","name":"P","days":[{"id":"d","title":"",""" +
+            """"stops":[{"id":"s","name":"A","lat":1.0,"lon":2.0,"visited":false}]}]}]}"""
+        assertEquals(withPlaceId(null), PlanCodec.decode(old))
+        assertEquals(old, PlanCodec.encode(withPlaceId(null)))
+        assertEquals(withPlaceId(null), PlanCodec.decode(old.replace("false}", "false,\"googlePlaceId\":null}")))
+    }
+
+    @Test
+    fun codecRejectsBadPlaceIds() {
+        val text = PlanCodec.encode(withPlaceId("ID"))
+        listOf("5", "\"\"", "\"  \"", "\"${"x".repeat(MAX_PLACE_ID_LENGTH + 1)}\"").forEach {
+            assertThrows(it.take(20), IllegalArgumentException::class.java) {
+                PlanCodec.decode(text.replace("\"ID\"", it))
+            }
+        }
+    }
+
     @Test
     fun codecRejectsDamagedDocuments() {
         listOf(

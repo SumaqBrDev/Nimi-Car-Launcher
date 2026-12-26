@@ -112,7 +112,9 @@ class MapNavViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Resolves [place] to coordinates and hands the destination to [onReady]. */
-    fun pick(place: PlaceResult, onReady: (Destination) -> Unit) {
+    fun pick(place: PlaceResult, typed: String? = null, onReady: (Destination) -> Unit) {
+        // Kept for saving the trip later; closing the panel clears the field.
+        val typedQuery = (typed ?: _query.value).trim().ifEmpty { null }
         viewModelScope.launch {
             try {
                 val resolved = places.resolve(place, token, near)
@@ -123,7 +125,8 @@ class MapNavViewModel(application: Application) : AndroidViewModel(application) 
                     return@launch
                 }
                 closePanel()
-                onReady(Destination(place.name.ifBlank { resolved.name }, lat, lon))
+                val name = place.name.ifBlank { resolved.name }
+                onReady(Destination(name, lat, lon, place.id.ifEmpty { null }, typedQuery))
             } catch (e: PlacesUnavailableException) {
                 reportPlacesError(e)
             }
@@ -141,7 +144,7 @@ class MapNavViewModel(application: Application) : AndroidViewModel(application) 
                     setMessage(R.string.nav_error_address_not_found)
                     return@launch
                 }
-                onReady(Destination(address, lat, lon))
+                onReady(Destination(address, lat, lon, found.id.ifEmpty { null }, typedQuery = address))
             } catch (e: PlacesUnavailableException) {
                 reportPlacesError(e)
             }

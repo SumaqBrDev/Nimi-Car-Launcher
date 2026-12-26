@@ -11,6 +11,7 @@ import com.antigravity.nimilauncher.data.NavUsageRepository
 import com.posthog.PostHog
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.mapsplatform.turnbyturn.model.NavInfo
 import com.google.android.libraries.mapsplatform.turnbyturn.model.NavState
 import com.google.android.libraries.navigation.ListenableResultFuture
@@ -36,8 +37,27 @@ enum class NavError {
     TERMS_DECLINED, NOT_AUTHORIZED, NETWORK, LOCATION_PERMISSION, NO_ROUTE, ROUTE_TIMEOUT, PLAY_SERVICES, UNKNOWN,
 }
 
-/** A destination handed to [NavController.start]. */
-data class Destination(val name: String, val lat: Double, val lon: Double)
+/** A stored plan stop, so arriving can mark it visited. */
+data class StopRef(val planId: String, val stopId: String)
+
+/**
+ * A destination handed to [NavController.start]. [stops] is empty for map searches and lists the
+ * stored stops it stands for on a plan route, which is then routed by [placeId] when there is one.
+ * [typedQuery] is what the user typed to find a map destination. Held in memory only: names and
+ * coordinates of map destinations are Google content.
+ */
+data class Destination(
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val placeId: String? = null,
+    val typedQuery: String? = null,
+    val stops: List<StopRef> = emptyList(),
+) {
+    /** True when the route request identifies this point by place ID instead of coordinates. */
+    val routedByPlaceId: Boolean
+        get() = stops.isNotEmpty() && placeId != null
+}
 
 /** Route preferences applied when a trip starts. */
 data class RouteOptions(val avoidTolls: Boolean, val avoidHighways: Boolean)
@@ -65,6 +85,8 @@ data class ManeuverState(
 data class NavUiState(
     val status: GuidanceStatus = GuidanceStatus.IDLE,
     val destinationName: String = "",
+    /** The destination being driven to; null while idle or after a failure. */
+    val destination: Destination? = null,
     val maneuver: ManeuverState? = null,
     val remainingMeters: Int = 0,
     val remainingSeconds: Int = 0,
@@ -90,6 +112,8 @@ class NavController(
     private val app: Application,
     private val scope: CoroutineScope,
     private val navUsage: NavUsageRepository,
+    /** Called on the main thread when a plan stop is reached. */
+    private val onStopReached: (StopRef) -> Unit,
 ) {
 
     private val _state = MutableStateFlow(NavUiState())
@@ -114,15 +138,22 @@ class NavController(
     /** Bumped by every [start] and [stop]; callbacks from an older generation are ignored. */
     private var generation = 0
 
+    /** The route being guided; [ahead] starts with the destination currently driven to. */
+    private data class Trip(val token: Int, val ahead: List<Destination>, val multiStop: Boolean)
+
+    private var trip: Trip? = null
+
     private val arrivalListener = Navigator.ArrivalListener { event ->
-        if (event.isFinalDestination) onArrived()
+        scope.launch { onArrival(event.isFinalDestination) }
     }
 
     /**
-     * Starts guidance to [destination]. Terms of service and Navigator initialisation happen
-     * on first use; failures are reported through [NavUiState.error].
+     * Starts guidance through [destinations] in order. Terms of service and Navigator initialisation
+     * happen on first use; failures are reported through [NavUiState.error].
      */
-    fun start(activity: Activity, destination: Destination, options: RouteOptions) {
+    fun start(activity: Activity, destinations: List<Destination>, options: RouteOptions) {
+        val first = destinations.firstOrNull() ?: return
+        trip = null
         arrivalReset?.cancel()
         routeTimeout?.cancel()
         prepareAttempted = true
@@ -137,7 +168,8 @@ class NavController(
         _state.update {
             NavUiState(
                 status = GuidanceStatus.ROUTING,
-                destinationName = destination.name,
+                destinationName = first.name,
+                destination = first,
                 muted = it.muted,
             )
         }
@@ -146,7 +178,9 @@ class NavController(
             if (nav == null) {
                 fail(_state.value.error ?: NavError.UNKNOWN, _state.value.errorDetail)
             } else {
-                route(nav, destination, options, token)
+                // Late updates and arrivals of the previous trip must not reach the new one.
+                release(nav)
+                route(nav, destinations, options, token, usePlaceIds = true)
             }
         }
     }
@@ -177,10 +211,17 @@ class NavController(
     /** Stops guidance and clears the route. */
     fun stop() {
         generation++
+        trip = null
         arrivalReset?.cancel()
         routeTimeout?.cancel()
         navigator?.let { release(it) }
         _state.update { NavUiState(muted = it.muted) }
+    }
+
+    /** Points of the whole remaining route when it has several stops ahead; empty otherwise. */
+    fun multiStopPath(): List<LatLng> {
+        if ((trip?.ahead?.size ?: 0) < 2) return emptyList()
+        return navigator?.routeSegments.orEmpty().flatMap { it.latLngs.orEmpty() }
     }
 
     /** Mutes or restores spoken guidance. */
@@ -198,9 +239,14 @@ class NavController(
     /** Receives a turn-by-turn update from [NavInfoService]. */
     internal fun onNavInfo(info: NavInfo) {
         _state.update { current ->
-            if (!current.active) return@update current
+            if (!current.active || current.status == GuidanceStatus.ROUTING) return@update current
             val step = info.currentStep
-            val remaining = info.distanceToFinalDestinationMeters ?: current.remainingMeters
+            // With several stops the bar describes the next one, the destination it names.
+            val multiStop = trip?.multiStop == true
+            val remaining = info.distanceToNextDestinationMeters.takeIf { multiStop }
+                ?: info.distanceToFinalDestinationMeters ?: current.remainingMeters
+            val seconds = info.timeToNextDestinationSeconds.takeIf { multiStop }
+                ?: info.timeToFinalDestinationSeconds ?: current.remainingSeconds
             current.copy(
                 status = if (info.navState == NavState.REROUTING) GuidanceStatus.REROUTING else GuidanceStatus.GUIDING,
                 maneuver = step?.let {
@@ -219,21 +265,37 @@ class NavController(
                     )
                 } ?: current.maneuver,
                 remainingMeters = remaining,
-                remainingSeconds = info.timeToFinalDestinationSeconds ?: current.remainingSeconds,
+                remainingSeconds = seconds,
                 totalMeters = max(current.totalMeters, remaining),
             )
         }
     }
 
-    private fun route(nav: Navigator, destination: Destination, options: RouteOptions, token: Int) {
-        val waypoint = Waypoint.builder()
-            .setTitle(destination.name)
-            .setLatLng(destination.lat, destination.lon)
-            .build()
+    private fun waypoint(destination: Destination, usePlaceIds: Boolean): Waypoint {
+        val builder = Waypoint.builder().setTitle(destination.name)
+        val placeId = destination.placeId.takeIf { usePlaceIds && destination.routedByPlaceId }
+        if (placeId != null) {
+            try {
+                return builder.setPlaceIdString(placeId).build()
+            } catch (_: Waypoint.UnsupportedPlaceIdException) {
+                Log.w(TAG, "Unsupported place ID, using coordinates")
+            }
+        }
+        return builder.setLatLng(destination.lat, destination.lon).build()
+    }
+
+    private fun route(
+        nav: Navigator,
+        destinations: List<Destination>,
+        options: RouteOptions,
+        token: Int,
+        usePlaceIds: Boolean,
+    ) {
+        val waypoints = destinations.map { waypoint(it, usePlaceIds) }
         val routing = RoutingOptions().avoidTolls(options.avoidTolls).avoidHighways(options.avoidHighways)
-        val future: ListenableResultFuture<Navigator.RouteStatus> = nav.setDestination(waypoint, routing)
+        val future: ListenableResultFuture<Navigator.RouteStatus> = nav.setDestinations(waypoints, routing)
         val sentAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "setDestination sent")
+        Log.i(TAG, "setDestinations sent (${waypoints.size})")
         routeTimeout?.cancel()
         routeTimeout = scope.launch {
             delay(ROUTE_TIMEOUT_MS)
@@ -248,12 +310,18 @@ class NavController(
             if (token != generation || _state.value.status != GuidanceStatus.ROUTING) return@setOnResultListener
             routeTimeout?.cancel()
             Log.i(TAG, "RouteStatus=$status after ${SystemClock.elapsedRealtime() - sentAt} ms")
-            trackDestinationRequest(status)
-            if (status == Navigator.RouteStatus.OK) {
+            trackDestinationRequest(status, waypoints.size)
+            // A stored place ID can become obsolete; try once more with coordinates only.
+            val obsoleteId = status == Navigator.RouteStatus.NO_ROUTE_FOUND ||
+                status == Navigator.RouteStatus.WAYPOINT_ERROR
+            if (obsoleteId && waypoints.any { !it.placeId.isNullOrEmpty() }) {
+                route(nav, destinations, options, token, usePlaceIds = false)
+            } else if (status == Navigator.RouteStatus.OK) {
                 if (!NavigationApi.areTermsAccepted(app)) {
                     Log.e(TAG, "startGuidance reached but the Google Navigation terms were never accepted")
                 }
                 nav.setAudioGuidance(audioMode(_state.value.muted))
+                trip = Trip(token, destinations, multiStop = destinations.size > 1)
                 nav.startGuidance()
                 nav.registerServiceForNavUpdates(app.packageName, NavInfoService::class.java.name, 1)
                 val total = nav.currentTimeAndDistance
@@ -267,7 +335,7 @@ class NavController(
                 }
             } else {
                 release(nav)
-                Log.e(TAG, "setDestination failed: $status")
+                Log.e(TAG, "setDestinations failed: $status")
                 fail(errorFor(status), "RouteStatus.$status")
             }
         }
@@ -275,15 +343,45 @@ class NavController(
 
     /**
      * Sends the PostHog `nav_destination_requested` event and, when Google processed the request
-     * (routes found or not), counts it as a billable destination. Never affects guidance.
+     * (routes found or not), counts its [destinations] as billable. Never affects guidance.
      */
-    private fun trackDestinationRequest(status: Navigator.RouteStatus?) {
+    private fun trackDestinationRequest(status: Navigator.RouteStatus?, destinations: Int) {
         val billable = status == Navigator.RouteStatus.OK || status == Navigator.RouteStatus.NO_ROUTE_FOUND
-        PostHog.capture("nav_destination_requested", properties = mapOf("status" to status.toString(), "billable" to billable))
-        if (billable) navUsage.recordBillableDestination()
+        PostHog.capture(
+            "nav_destination_requested",
+            properties = mapOf("status" to status.toString(), "billable" to billable, "destinations" to destinations),
+        )
+        if (billable) navUsage.recordBillableDestinations(destinations)
+    }
+
+    /** Marks the reached stop visited, then heads to the next one or ends the trip. */
+    private fun onArrival(finalDestination: Boolean) {
+        val current = trip?.takeIf { it.token == generation } ?: return
+        current.ahead.first().stops.forEach(onStopReached)
+        val rest = current.ahead.drop(1)
+        val nav = navigator
+        if (finalDestination || rest.isEmpty() || nav?.continueToNextDestination() == null) {
+            onArrived()
+            return
+        }
+        trip = current.copy(ahead = rest)
+        nav.startGuidance()
+        val next = rest.first()
+        val leg = nav.currentTimeAndDistance
+        _state.update {
+            it.copy(
+                destinationName = next.name,
+                destination = next,
+                maneuver = null,
+                remainingMeters = leg?.meters ?: 0,
+                remainingSeconds = leg?.seconds ?: 0,
+                totalMeters = leg?.meters ?: 0,
+            )
+        }
     }
 
     private fun onArrived() {
+        trip = null
         navigator?.let { release(it) }
         _state.update {
             it.copy(status = GuidanceStatus.ARRIVED, maneuver = null, remainingMeters = 0, remainingSeconds = 0)

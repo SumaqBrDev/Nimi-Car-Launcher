@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -244,13 +245,14 @@ private fun ProgressTrack(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Right-side round map buttons: recenter, voice mute (while guiding) and the red stop button. */
+/** Right-side round map buttons: recenter and, while guiding, route overview, voice mute and stop. */
 @Composable
 fun MapControls(
     guiding: Boolean,
     muted: Boolean,
     recenterHighlighted: Boolean,
     onRecenter: () -> Unit,
+    onOverview: () -> Unit,
     onToggleMute: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
@@ -263,6 +265,11 @@ fun MapControls(
             highlighted = recenterHighlighted,
         )
         if (guiding) {
+            MapRoundButton(
+                icon = Icons.Rounded.Route,
+                description = stringResource(R.string.nav_overview),
+                onClick = onOverview,
+            )
             MapRoundButton(
                 icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
                 description = stringResource(if (muted) R.string.nav_unmute else R.string.nav_mute),

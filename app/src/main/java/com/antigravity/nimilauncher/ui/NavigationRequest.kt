@@ -2,6 +2,7 @@ package com.antigravity.nimilauncher.ui
 
 import androidx.annotation.StringRes
 import com.antigravity.nimilauncher.R
+import com.antigravity.nimilauncher.navigation.Destination
 import com.antigravity.nimilauncher.navigation.PlaceResult
 
 /** Nearby-place categories offered as quick chips on the dashboard. */
@@ -24,7 +25,10 @@ sealed interface NavigationRequest {
     data class Search(val query: String) : NavigationRequest
 
     /** A suggestion the user already picked; routing starts without showing the result list. */
-    data class Place(val place: PlaceResult) : NavigationRequest
+    data class Place(val place: PlaceResult, val typedQuery: String) : NavigationRequest
+
+    /** Guidance through the stored stops of a travel plan. */
+    data class Route(val destinations: List<Destination>) : NavigationRequest
 
     /** Nearby places of a [PlaceCategory]. */
     data class Category(val category: PlaceCategory) : NavigationRequest

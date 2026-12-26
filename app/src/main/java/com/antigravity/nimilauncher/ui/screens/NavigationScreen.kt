@@ -85,7 +85,13 @@ fun NavigationScreen(
     val openPlans: (() -> Unit)? = if (handleRequests) ({ vm.setTravelPlansOpen(true) }) else null
     if (handleRequests && plansOpen) {
         BackHandler { vm.setTravelPlansOpen(false) }
-        TravelPlansScreen(vm, dashboard, onClose = { vm.setTravelPlansOpen(false) }, modifier = modifier)
+        TravelPlansScreen(
+            vm,
+            dashboard,
+            onClose = { vm.setTravelPlansOpen(false) },
+            modifier = modifier,
+            mapAvailable = builtIn && MapsConfig.hasKey,
+        )
     } else if (builtIn && MapsConfig.hasKey) {
         MapNavigationContent(vm, dashboard, modifier, handleRequests, onTravelPlans = openPlans)
     } else {
@@ -120,6 +126,8 @@ fun ExternalNavigationPanel(
         val pending = request ?: return@LaunchedEffect
         vm.consumeNavigationRequest()
         val target = when (pending) {
+            // Plan routes are only offered with the built-in map.
+            is NavigationRequest.Route -> return@LaunchedEffect
             is NavigationRequest.Search -> pending.query.also { destination = it }
             is NavigationRequest.Place -> listOf(pending.place.name, pending.place.address)
                 .filter { it.isNotBlank() }

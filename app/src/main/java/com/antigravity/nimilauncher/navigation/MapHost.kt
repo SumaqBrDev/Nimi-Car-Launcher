@@ -58,6 +58,13 @@ class MapHost private constructor(private val activity: ComponentActivity) {
     var userMoved: Boolean by mutableStateOf(false)
         private set
 
+    /** True while the whole route is framed instead of following the vehicle. */
+    var overview: Boolean by mutableStateOf(false)
+        private set
+
+    /** Whether the trip being started should open with its whole route in view. */
+    var openWithOverview = false
+
     private val trimCallbacks = object : ComponentCallbacks2 {
         override fun onTrimMemory(level: Int) = view.onTrimMemory(level)
         override fun onConfigurationChanged(newConfig: Configuration) = view.onConfigurationChanged(newConfig)
@@ -108,7 +115,7 @@ class MapHost private constructor(private val activity: ComponentActivity) {
     fun setGuidanceUi(enabled: Boolean) {
         if (map == null) return
         view.setNavigationUiEnabled(enabled)
-        if (enabled) userMoved = false
+        if (enabled) userMoved = false else overview = false
     }
 
     /** Renders the map and guidance UI in night mode when [dark] is true, in day mode otherwise. */
@@ -158,9 +165,30 @@ class MapHost private constructor(private val activity: ComponentActivity) {
         if (guiding) {
             googleMap.followMyLocation(GoogleMap.CameraPerspective.TILTED)
             userMoved = false
+            overview = false
         } else if (lat != null && lon != null) {
             moveTo(lat, lon, null, animate = true)
         }
+    }
+
+    /**
+     * Frames the whole remaining route while guiding; [recenter] goes back to following the vehicle.
+     * The SDK's own overview ends at the next stop, so a route with more of them passes its [path].
+     */
+    fun showRouteOverview(path: List<LatLng>) {
+        val googleMap = map ?: return
+        if (path.isEmpty()) {
+            view.showRouteOverview()
+        } else {
+            val bounds = LatLngBounds.builder().apply { path.forEach(::include) }.build()
+            try {
+                googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, ROUTE_PADDING_PX))
+            } catch (_: IllegalStateException) {
+                // The map has no size yet or is smaller than the padding.
+                view.showRouteOverview()
+            }
+        }
+        overview = true
     }
 
     /** Draws one marker per place (tagged with the place) and frames them with [origin]. */
@@ -262,6 +290,7 @@ class MapHost private constructor(private val activity: ComponentActivity) {
         private const val STATE_KEY = "nav_map_host"
         private const val BACKDROP_COLOR = 0xFF1B1C1F.toInt()
         private const val FIT_PADDING_PX = 140
+        private const val ROUTE_PADDING_PX = 80
         private const val FALLBACK_ZOOM = 13f
         private const val HALO_FILL = 0x332188EE
         private const val HALO_STROKE = 0xAA2188EE.toInt()

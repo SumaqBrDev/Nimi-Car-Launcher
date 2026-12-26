@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
@@ -57,6 +58,8 @@ import com.antigravity.nimilauncher.ui.MapNavViewModel
 import com.antigravity.nimilauncher.ui.NavigationRequest
 import com.antigravity.nimilauncher.ui.PanelKind
 import com.antigravity.nimilauncher.ui.Screen
+import com.antigravity.nimilauncher.ui.TravelPlansViewModel
+import com.antigravity.nimilauncher.ui.screens.plans.SaveTripDialog
 import com.antigravity.nimilauncher.ui.components.AutoTextField
 import com.antigravity.nimilauncher.ui.components.PanelRadius
 import com.antigravity.nimilauncher.ui.components.PrimaryButton
@@ -96,6 +99,7 @@ fun MapNavigationContent(
     handleRequests: Boolean = true,
     mapVm: MapNavViewModel = viewModel(),
     onTravelPlans: (() -> Unit)? = null,
+    plansVm: TravelPlansViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() } ?: return
@@ -114,40 +118,54 @@ fun MapNavigationContent(
     val fix = locationState.location
     val fineGranted = remember(tick, locationState.permission) { context.isGranted(Manifest.permission.ACCESS_FINE_LOCATION) }
     val map = host.map
-    var pendingDestination by remember { mutableStateOf<Destination?>(null) }
+    var pendingDestinations by remember { mutableStateOf<List<Destination>?>(null) }
+    var saving by remember { mutableStateOf<Destination?>(null) }
+    val plans by plansVm.state.collectAsStateWithLifecycle()
     var lastDestinationName by remember { mutableStateOf("") }
     var centeredWith by remember { mutableStateOf<LocationSource?>(null) }
 
     val routeOptions = RouteOptions(settings.avoidTolls, settings.avoidHighways)
-    val startTrip: (Destination) -> Unit = { destination ->
-        lastDestinationName = destination.name
+    val startTrip: (List<Destination>) -> Unit = { destinations ->
+        // Only map searches can be handed to an external app by name.
+        lastDestinationName = destinations.singleOrNull()?.takeIf { it.stops.isEmpty() }?.name.orEmpty()
+        // A saved trip opens with its whole route in view.
+        host.openWithOverview = destinations.any { it.stops.isNotEmpty() }
         mapVm.closePanel()
         host.clearMarkers()
-        launcher.navigation.start(activity, destination, routeOptions)
+        launcher.navigation.start(activity, destinations, routeOptions)
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         dashboard.refresh()
         launcher.onResume()
-        val pending = pendingDestination
-        pendingDestination = null
+        val pending = pendingDestinations
+        pendingDestinations = null
         if (pending != null && context.isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) startTrip(pending)
     }
     val requestFineLocation = {
         permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    val begin: (Destination) -> Unit = { destination ->
+    val beginRoute: (List<Destination>) -> Unit = { destinations ->
         if (fineGranted) {
-            startTrip(destination)
+            startTrip(destinations)
         } else {
-            pendingDestination = destination
+            pendingDestinations = destinations
             requestFineLocation()
         }
     }
-    val pick: (PlaceResult) -> Unit = { place -> mapVm.pick(place, begin) }
+    val begin: (Destination) -> Unit = { destination -> beginRoute(listOf(destination)) }
+    val pick: (PlaceResult) -> Unit = { place -> mapVm.pick(place, onReady = begin) }
 
     LaunchedEffect(fix?.lat, fix?.lon) { mapVm.updateLocation(fix?.lat, fix?.lon) }
     val guidanceUi = nav.status == GuidanceStatus.GUIDING || nav.status == GuidanceStatus.REROUTING
     LaunchedEffect(map, guidanceUi) { host.setGuidanceUi(guidanceUi) }
+    // Before the first instruction the SDK is still moving the camera to the vehicle and undoes the overview.
+    val instructed = guidanceUi && nav.maneuver != null
+    LaunchedEffect(map, instructed) {
+        if (map != null && instructed && host.openWithOverview) {
+            host.openWithOverview = false
+            host.showRouteOverview(launcher.navigation.multiStopPath())
+        }
+    }
     // The host is shared, so every composed map applies its own value, including zero.
     var tripBarHeightPx by remember { mutableIntStateOf(0) }
     val bottomPaddingPx = if (guidanceUi) tripBarHeightPx else 0
@@ -203,7 +221,8 @@ fun MapNavigationContent(
         launcher.consumeNavigationRequest()
         when (pending) {
             is NavigationRequest.Search -> mapVm.search(pending.query)
-            is NavigationRequest.Place -> pick(pending.place)
+            is NavigationRequest.Place -> mapVm.pick(pending.place, pending.typedQuery, begin)
+            is NavigationRequest.Route -> beginRoute(pending.destinations)
             is NavigationRequest.Category -> mapVm.showCategory(pending.category)
             NavigationRequest.Home -> startSaved(settings.homeAddress, R.string.nav_set_home, mapVm, begin)
             NavigationRequest.Work -> startSaved(settings.workAddress, R.string.nav_set_work, mapVm, begin)
@@ -238,6 +257,14 @@ fun MapNavigationContent(
                 )
                 if (guidanceUi) {
                     nav.maneuver?.lanes?.takeIf { it.isNotEmpty() }?.let { lanes -> LaneStrip(lanes) }
+                }
+                // Stops of a plan route are already saved.
+                nav.destination?.takeIf { nav.active && it.stops.isEmpty() }?.let { destination ->
+                    PrimaryButton(
+                        text = stringResource(R.string.plans_save_trip),
+                        onClick = { saving = destination },
+                        icon = Icons.Rounded.BookmarkAdd,
+                    )
                 }
             } else {
                 AutoTextField(
@@ -334,11 +361,12 @@ fun MapNavigationContent(
         MapControls(
             guiding = nav.active,
             muted = nav.muted,
-            recenterHighlighted = host.userMoved,
+            recenterHighlighted = host.userMoved || host.overview,
             onRecenter = {
                 centeredWith = null
                 host.recenter(nav.active, fix?.lat, fix?.lon)
             },
+            onOverview = { host.showRouteOverview(launcher.navigation.multiStopPath()) },
             onToggleMute = { launcher.navigation.setMuted(!nav.muted) },
             onStop = {
                 launcher.navigation.stop()
@@ -378,6 +406,21 @@ fun MapNavigationContent(
                 )
             }
         }
+    }
+
+    saving?.let { destination ->
+        SaveTripDialog(
+            destination = destination,
+            plans = plans,
+            location = fix,
+            distanceUnit = settings.distanceUnit,
+            onSave = { change ->
+                plansVm.edit(change)
+                saving = null
+                mapVm.post(R.string.plans_trip_saved)
+            },
+            onDismiss = { saving = null },
+        )
     }
 }
 

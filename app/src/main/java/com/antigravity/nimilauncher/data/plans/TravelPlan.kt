@@ -2,14 +2,23 @@ package com.antigravity.nimilauncher.data.plans
 
 import java.util.UUID
 
-/** A place to drive to, kept locally so it works without a network. */
+/**
+ * A place to drive to, kept locally so it works without a network. [name], [lat] and [lon] come from
+ * OpenStreetMap, the user or an imported file.
+ */
 data class TravelStop(
     val id: String,
     val name: String,
     val lat: Double,
     val lon: Double,
     val visited: Boolean = false,
+    // Google Maps Platform terms: the place ID is the only Google content that may be stored. Never
+    // persist Google names, addresses or coordinates, and use the ID only with the Google map.
+    val googlePlaceId: String? = null,
 )
+
+/** Longest Google place ID that is kept. */
+const val MAX_PLACE_ID_LENGTH = 512
 
 /** One day of a plan. A blank [title] is shown as the day number. */
 data class TravelDay(val id: String, val title: String = "", val stops: List<TravelStop> = emptyList())

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 - Travel plans that work without internet, opened from the Navigation screen: days and stops typed by hand or imported from GPX, KML and KMZ files, visited marks, a next-stop card, and navigation to the exact coordinates in Organic Maps (offline) or Google Maps. Plans are stored only on the device.
+- Stops can be added by searching for a place in OpenStreetMap (through the public Photon server; data © OpenStreetMap contributors, ODbL), and a trip running on the built-in map can be saved to a travel plan. Of the Google data only the place ID is stored.
+- "Show route on map" requests a guided route through the unvisited stops of a plan or a day (up to 25) on the built-in map, after a confirmation. It opens with the whole route in view, and a new map button shows it again during any trip. Reached stops are marked as visited, and each requested destination counts as billable.
 - Optional Google sign-in (Firebase Auth) with a monthly count of billable navigation destinations in Cloud Firestore; hidden when the build has no Firebase configuration.
 - `AGENTS.md`, a playbook that lets a user's AI agent build, sign, install and configure a personal copy, plus a user guide for doing it by hand.
 - Trip card selector between the current trip and a running total, each with its own reset; resetting the total asks for confirmation.

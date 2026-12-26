@@ -163,7 +163,17 @@ Workarounds > Diagnostics (for head units that hide system pages) shows Play ser
 
 ### 5.4 Navigation account and usage counter
 
-When the build includes a Firebase configuration, Settings > General > Account offers **Sign in with Google** (Credential Manager). Signed-in users see their email and the count of billable navigation destinations for the current UTC month. A destination is counted when Google processed the route request (route found or no route found). Counting is informational only and never blocks navigation. Without Firebase configuration the Account section is hidden. Signing in is not required for any other feature.
+When the build includes a Firebase configuration, Settings > General > Account offers **Sign in with Google** (Credential Manager). Signed-in users see their email and the count of billable navigation destinations for the current UTC month. Each destination of a request (every stop of a plan route) is counted when Google processed the route request (route found or no route found). Counting is informational only and never blocks navigation. Without Firebase configuration the Account section is hidden. Signing in is not required for any other feature.
+
+### 5.5 Travel plans
+
+Plans (days and stops with visited marks) are stored on the device and opened from the Navigation screen. They work offline and hand stops to Organic Maps or Google Maps.
+
+| Capability | Behaviour |
+| --- | --- |
+| Add stop | OpenStreetMap search (Photon), run only on submit, biased to the previous stop or the device position; or coordinates and full Google Maps links |
+| Save from the built-in map | While a map search is being guided: pick the matching OpenStreetMap point, then a new plan (with the current position as a visited first stop) or a day of an existing one. A warning appears beyond 2 km from the map destination; only then is the Google place ID left out. Refused while plans are read-only |
+| Show route on map | Whole plan or one day, unvisited stops only, after a confirmation, at most 25 destinations; only with the built-in engine and a Maps key. Reached stops are marked visited |
 
 ## 6. Music
 
@@ -295,7 +305,7 @@ The permissions panel shows the status that applies to the running Android versi
 
 ## 15. Analytics
 
-PostHog is initialised only when a key is configured at build time; with an empty key the SDK is never started. when a user signs in, only the opaque Firebase uid is sent as identity (never the email). The only custom event in the code is `nav_destination_requested` (status and whether it is billable).
+PostHog is initialised only when a key is configured at build time; with an empty key the SDK is never started. when a user signs in, only the opaque Firebase uid is sent as identity (never the email). The only custom event in the code is `nav_destination_requested` (status, whether it is billable and the number of destinations).
 
 ## 16. Permissions
 

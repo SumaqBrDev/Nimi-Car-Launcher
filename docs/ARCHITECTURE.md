@@ -16,7 +16,7 @@ Root package: `com.antigravity.nimilauncher` (`app/src/main/java/...`).
 | `ui/components`, `ui/theme` | Shared widgets (cards, buttons, gauges, artwork loading, starfield, audio visualiser) and the palette system (`AntigravityTheme`, `Auto.colors`) |
 | `data` | Repositories and models: settings (DataStore), location, speed derivation, trip tracking, weather, IP geolocation, reverse geocoding, media sessions, MediaStore (music, contacts, call log), installed apps, status (network / Bluetooth), maintenance, sun position, authentication, navigation usage |
 | `data/radio` | Radio Browser client and the liked / recent store |
-| `data/plans` | Offline travel plans: models, JSON codec and atomic file store, GPX / KML / KMZ importer, coordinate parser and map app deep links. UI in `ui/screens/plans` with `TravelPlansViewModel` |
+| `data/plans` | Offline travel plans: models, JSON codec and atomic file store, GPX / KML / KMZ importer, coordinate parser, map app deep links, OpenStreetMap place search, saving trips from the map and route building. UI in `ui/screens/plans` with `TravelPlansViewModel` and `PlaceSearchViewModel` |
 | `data/spotify` | PKCE authorisation and the Web API client |
 | `data/obd` | ELM327 transports (Classic SPP and BLE UART), the ELM327 client / parser and the OBD repository |
 | `navigation` | `NavController` (Navigation SDK owner), `MapHost` (single `NavigationView`), `PlacesRepository`, `NavInfoService` (turn-by-turn receiver), `MapsConfig` |
@@ -65,6 +65,7 @@ flowchart TB
         GPL["Places API (New)"]
         SPO["Spotify accounts + Web API"]
         RB["Radio Browser"]
+        PHO["Photon (OpenStreetMap search)"]
         OM["Open-Meteo"]
         IPG["ipapi.co / ipwho.is"]
         FB["Firebase Auth + Firestore"]
@@ -79,6 +80,7 @@ flowchart TB
     VM --> MED
     VM --> WEA
     VM --> RAD
+    VM --> PHO
     VM --> STA
     VM --> SPA
     VM --> PLC
@@ -134,6 +136,7 @@ State flows one way: repositories and singletons expose `Flow` / `StateFlow`; vi
 | `TravelPlansViewModel` | Activity (`viewModel()`) | Travel plans state and import result; changes go to the process-wide `PlanRepository` |
 | `PhoneViewModel` | Activity (`viewModel()`) | `contacts`, `recents`, `favoriteKeys` |
 | `WebViewModel` | Activity (`viewModel()`) | Owns the single `WebView`, address input, progress, history flags |
+| `PlaceSearchViewModel` | Activity (`viewModel()`) | State of the OpenStreetMap search in the stop dialogs |
 | `MapNavViewModel` | Activity | Search query, result panel, transient messages for the map |
 | `NavController` | Process | `NavUiState` (status, destination, manoeuvre, remaining distance / time, mute, error) |
 | `ObdRepository` | Process | `ObdState`, `ObdScanState` |
@@ -187,6 +190,7 @@ Only one Google `NavigationView` may exist. `MapHost` (obtained per activity) cr
 | Spotify | `SpotifyAuth`, `SpotifyApi`, `MediaSessionRepository` | OAuth Authorization Code with PKCE; Web API for library, search and playback; the Spotify app's own media session drives transport controls. Details in section 7.2 |
 | Radio Browser | `RadioBrowserApi` | Free directory. Mirror discovery at `all.api.radio-browser.info`, fallback `de1.api.radio-browser.info`; tries other mirrors on failure |
 | Open-Meteo | `WeatherRepository` | `https://api.open-meteo.com/v1/forecast` with `temperature_2m`, `weather_code`, `is_day`; keyless; 8 s timeouts |
+| Photon | `PlaceSearch` | `https://photon.komoot.io/api/`, OpenStreetMap data (ODbL); keyless, fair use, so it is queried only when the user submits. Receives the search text, the app language, and a position rounded to one decimal (about 11 km). 10 s timeouts, 1 MB cap |
 | IP geolocation | `IpGeolocator` | `https://ipapi.co/json/`, then `https://ipwho.is/`; returns latitude, longitude and country code; used as the last location source and to seed the radio country |
 | Reverse geocoding | `CityRepository` | Platform `Geocoder`; returns null when no backend exists or offline |
 | Google sign-in and Firebase | `AuthRepository`, `NavUsageRepository` | See section 7.3 |
@@ -232,9 +236,9 @@ sequenceDiagram
     end
     NC->>SDK: NavigationApi.getNavigator (20 s watchdog)
     SDK-->>NC: Navigator ready
-    NC->>SDK: setDestination(waypoint, routing options) (30 s timeout)
+    NC->>SDK: setDestinations(waypoints, routing options) (30 s timeout)
     SDK-->>NC: RouteStatus
-    NC->>NU: recordBillableDestination
+    NC->>NU: recordBillableDestinations(waypoint count)
     alt RouteStatus.OK
         NC->>SDK: setAudioGuidance, startGuidance
         NC->>SDK: registerServiceForNavUpdates(NavInfoService)
@@ -242,6 +246,11 @@ sequenceDiagram
             SDK-->>NIS: NavInfo (step, lanes, distances)
             NIS->>NC: onNavInfo
             NC-->>MNC: NavUiState (StateFlow)
+        end
+        opt intermediate stop of a plan route
+            SDK-->>NC: arrival event
+            NC->>NC: mark the stop visited
+            NC->>SDK: continueToNextDestination, startGuidance
         end
         SDK-->>NC: arrival event, final destination
         NC->>NC: release navigator, state = ARRIVED (cleared after 8 s)
@@ -253,7 +262,9 @@ sequenceDiagram
 Design notes:
 
 - `NavController` is created in `App`, not in a composable, so guidance survives tab changes and activity recreation. A `generation` counter invalidates callbacks from an older `start()` or `stop()`.
-- Billing is counted on the Google response, not on user intent, and is wrapped so a Firestore failure never affects navigation.
+- A route from Travel plans (`NavigationRequest.Route`) sends up to 25 waypoints, by stored place ID when there is one. If that fails with no route or a waypoint error it is retried once with coordinates. Reached stops are marked visited through a callback to `PlanRepository`, so a reload after power-off continues with the rest.
+- Google Maps Platform terms: only the place ID of a Google result is persisted. Saving a trip from the map stores the OpenStreetMap point the user picked; the Google coordinates are only compared in memory, and the ID is dropped when they are more than 2 km apart.
+- Billing is counted per requested destination on the Google response, not on user intent, and is wrapped so a Firestore failure never affects navigation.
 - Without a Maps key, `NavigationScreen` and `HomeScreen` use the external panel and `Context.navigateTo(...)` (intent to Google Maps, Waze or a `geo:` handler) instead of this flow.
 
 ### 7.2 Spotify authorisation (PKCE)

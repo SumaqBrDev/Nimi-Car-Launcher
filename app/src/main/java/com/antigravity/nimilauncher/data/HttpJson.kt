@@ -1,6 +1,9 @@
 package com.antigravity.nimilauncher.data
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -41,17 +44,29 @@ object HttpJson {
     fun form(params: Map<String, String>): String =
         params.entries.joinToString("&") { "${encode(it.key)}=${encode(it.value)}" }
 
-    /** Sends a request and returns the status and body, or null on a network failure or oversized body. */
+    /**
+     * Sends a request and returns the status and body, or null on a network failure or a body over
+     * [maxBytes]. Cancelling the caller closes the connection.
+     */
     suspend fun request(
         url: String,
         method: String = "GET",
         headers: Map<String, String> = emptyMap(),
         body: String? = null,
+        maxBytes: Int = MAX_RESPONSE_BYTES,
     ): HttpResult? = withContext(Dispatchers.IO) {
         val connection = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
             return@withContext null
+        }
+        // Blocking reads ignore coroutine cancellation; disconnecting from here aborts them.
+        val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                connection.disconnect()
+            }
         }
         try {
             connection.requestMethod = method
@@ -64,12 +79,12 @@ object HttpJson {
             }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val bytes = if (stream == null) ByteArray(0) else stream.use { it.readBytesCapped(MAX_RESPONSE_BYTES) }
+            val bytes = if (stream == null) ByteArray(0) else stream.use { it.readBytesCapped(maxBytes) }
             bytes?.let { HttpResult(code, it.decodeToString()) }
         } catch (_: IOException) {
             null
         } finally {
-            connection.disconnect()
+            closer.cancel()
         }
     }
 }

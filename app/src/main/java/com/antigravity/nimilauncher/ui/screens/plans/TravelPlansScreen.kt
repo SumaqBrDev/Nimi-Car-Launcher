@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -60,6 +61,7 @@ import com.antigravity.nimilauncher.data.plans.setVisited
 import com.antigravity.nimilauncher.data.plans.update
 import com.antigravity.nimilauncher.ui.DashboardViewModel
 import com.antigravity.nimilauncher.ui.LauncherViewModel
+import com.antigravity.nimilauncher.ui.NavigationRequest
 import com.antigravity.nimilauncher.ui.PlanMessage
 import com.antigravity.nimilauncher.ui.TravelPlansViewModel
 import com.antigravity.nimilauncher.ui.components.AutoCard
@@ -86,6 +88,7 @@ fun TravelPlansScreen(
     dashboard: DashboardViewModel,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    mapAvailable: Boolean = false,
     plansVm: TravelPlansViewModel = viewModel(),
 ) {
     val colors = Auto.colors
@@ -94,6 +97,7 @@ fun TravelPlansScreen(
     val message by plansVm.message.collectAsStateWithLifecycle()
     // Bumped on resume, so an Organic Maps installation is noticed when coming back.
     val tick by launcher.tick.collectAsStateWithLifecycle()
+    val settings by launcher.settings.collectAsStateWithLifecycle()
     val organicMaps = remember(tick) { context.organicMapsPackage() }
     var dialog by remember { mutableStateOf<PlanDialogState?>(null) }
 
@@ -178,12 +182,14 @@ fun TravelPlansScreen(
                 val toggle: (TravelStop) -> Unit = { stop ->
                     plansVm.edit { all -> all.update(plan.id) { it.setVisited(stop.id, !stop.visited) } }
                 }
-                val days: LazyListScope.() -> Unit = { days(plan, toggle) { dialog = it } }
+                val days: LazyListScope.() -> Unit = { days(plan, mapAvailable, toggle) { dialog = it } }
+                val showRoute: (() -> Unit)? =
+                    if (mapAvailable) ({ dialog = PlanDialogState.ShowRoute(plan.id, null) }) else null
                 BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     if (maxWidth > maxHeight) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                                NextStopCard(plan, navigation, toggle)
+                                NextStopCard(plan, navigation, toggle, showRoute)
                             }
                             LazyColumn(
                                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
@@ -193,7 +199,7 @@ fun TravelPlansScreen(
                         }
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item { NextStopCard(plan, navigation, toggle) }
+                            item { NextStopCard(plan, navigation, toggle, showRoute) }
                             days()
                         }
                     }
@@ -207,8 +213,11 @@ fun TravelPlansScreen(
             state = current,
             plans = state.plans,
             navigation = navigation,
+            location = location.location,
+            distanceUnit = settings.distanceUnit,
             onEdit = { plansVm.edit(it) },
             onImport = pickFile,
+            onRoute = { launcher.requestNavigation(NavigationRequest.Route(it)) },
             onShow = { dialog = it },
         )
     }
@@ -253,7 +262,12 @@ internal fun dayTitle(day: TravelDay, index: Int): String =
     day.title.ifBlank { stringResource(R.string.plans_day_number, index + 1) }
 
 @Composable
-private fun NextStopCard(plan: TravelPlan, navigation: StopNavigation, onToggle: (TravelStop) -> Unit) {
+private fun NextStopCard(
+    plan: TravelPlan,
+    navigation: StopNavigation,
+    onToggle: (TravelStop) -> Unit,
+    onShowRoute: (() -> Unit)?,
+) {
     val colors = Auto.colors
     AutoCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -276,12 +290,26 @@ private fun NextStopCard(plan: TravelPlan, navigation: StopNavigation, onToggle:
                 StopRow(stop, onToggle = { onToggle(stop) }, nameSize = 28)
                 NavigateButtons(stop, navigation)
             }
+            if (onShowRoute != null) {
+                SecondaryButton(
+                    text = stringResource(R.string.plans_show_route),
+                    onClick = onShowRoute,
+                    icon = Icons.Rounded.Map,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = next != null,
+                )
+            }
         }
     }
 }
 
 /** Day headers and their stops, followed by the button that adds a day. */
-private fun LazyListScope.days(plan: TravelPlan, onToggle: (TravelStop) -> Unit, show: (PlanDialogState) -> Unit) {
+private fun LazyListScope.days(
+    plan: TravelPlan,
+    mapAvailable: Boolean,
+    onToggle: (TravelStop) -> Unit,
+    show: (PlanDialogState) -> Unit,
+) {
     plan.days.forEachIndexed { index, day ->
         item(key = day.id) {
             val title = dayTitle(day, index)
@@ -293,6 +321,14 @@ private fun LazyListScope.days(plan: TravelPlan, onToggle: (TravelStop) -> Unit,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
+                if (mapAvailable) {
+                    RoundIconButton(
+                        icon = Icons.Rounded.Map,
+                        contentDescription = stringResource(R.string.plans_show_route),
+                        onClick = { show(PlanDialogState.ShowRoute(plan.id, day.id)) },
+                        enabled = day.stops.any { !it.visited },
+                    )
+                }
                 RoundIconButton(
                     icon = Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.plans_add_stop),

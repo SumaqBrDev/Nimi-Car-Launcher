@@ -99,6 +99,7 @@ Not used (verified in `app/build.gradle.kts`): no dependency injection framework
 | Places API (New) | Autocomplete, details, nearby search, text search | Same API key | Places SDK 6.1.0 |
 | Spotify Accounts and Web API | Library, search and playback requests | OAuth 2.0 Authorization Code with PKCE (client id only, no secret) | `accounts.spotify.com`, `api.spotify.com/v1` |
 | Radio Browser | Internet radio directory | None; identifies with the `NimiLauncher/1.0` user agent | `all.api.radio-browser.info` (mirror discovery), `de1.api.radio-browser.info` fallback |
+| Photon (OpenStreetMap, ODbL) | Place search for travel plan stops; receives the search text and a position of at most about 11 km precision | None; identifies with the `NimiLauncher/<version>` user agent | `photon.komoot.io/api/` |
 | Open-Meteo | Current weather | None | `api.open-meteo.com/v1/forecast` |
 | ipapi.co, ipwho.is | IP geolocation fallback and radio country | None | `ipapi.co/json/`, then `ipwho.is/` |
 | Firebase Authentication | Google sign-in session | Firebase project configuration (`google-services.json`) | Firebase SDK |

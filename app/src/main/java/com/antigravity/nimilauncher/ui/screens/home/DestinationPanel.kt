@@ -155,10 +155,11 @@ fun DestinationPanel(onRequest: (NavigationRequest) -> Unit, near: LatLng?, modi
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 suggestions.forEach { place ->
                     SuggestionRow(place) {
+                        val typed = query.trim()
                         token = null
                         suggestions = emptyList()
                         query = ""
-                        onRequest(NavigationRequest.Place(place))
+                        onRequest(NavigationRequest.Place(place, typed))
                     }
                 }
             }
