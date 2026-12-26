@@ -16,6 +16,7 @@ Root package: `com.antigravity.nimilauncher` (`app/src/main/java/...`).
 | `ui/components`, `ui/theme` | Shared widgets (cards, buttons, gauges, artwork loading, starfield, audio visualiser) and the palette system (`AntigravityTheme`, `Auto.colors`) |
 | `data` | Repositories and models: settings (DataStore), location, speed derivation, trip tracking, weather, IP geolocation, reverse geocoding, media sessions, MediaStore (music, contacts, call log), installed apps, status (network / Bluetooth), maintenance, sun position, authentication, navigation usage |
 | `data/radio` | Radio Browser client and the liked / recent store |
+| `data/plans` | Offline travel plans: models, JSON codec and atomic file store, GPX / KML / KMZ importer, coordinate parser and map app deep links. UI in `ui/screens/plans` with `TravelPlansViewModel` |
 | `data/spotify` | PKCE authorisation and the Web API client |
 | `data/obd` | ELM327 transports (Classic SPP and BLE UART), the ELM327 client / parser and the OBD repository |
 | `navigation` | `NavController` (Navigation SDK owner), `MapHost` (single `NavigationView`), `PlacesRepository`, `NavInfoService` (turn-by-turn receiver), `MapsConfig` |
@@ -113,7 +114,7 @@ flowchart TB
 `App` (the `Application` subclass) owns everything that must outlive a single screen:
 
 - `appScope`: `CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler)`. Uncaught exceptions in its children are logged instead of crashing the process.
-- Lazily created singletons: `settings`, `obd`, `navigation`, `auth`, `navUsage`, `places`, `spotifyAuth`, `spotifyApi`. Lazy initialisation keeps cold start cheap and ensures that Bluetooth, Places and Firebase are untouched until used.
+- Lazily created singletons: `settings`, `obd`, `navigation`, `auth`, `navUsage`, `places`, `spotifyAuth`, `spotifyApi`, `travelPlans`. Lazy initialisation keeps cold start cheap and ensures that Bluetooth, Places and Firebase are untouched until used.
 - `attachBaseContext` wraps the context with the user's chosen language (`AppLocale`), read synchronously from a `SharedPreferences` mirror because DataStore is asynchronous.
 - `onCreate` starts PostHog (only if a key was configured at build time) and `auth.start()`, which mirrors the Firebase session into a `StateFlow`.
 
@@ -130,6 +131,7 @@ State flows one way: repositories and singletons expose `Flow` / `StateFlow`; vi
 | `MusicViewModel` | Activity (`viewModel()`) | Local `tracks`, in-app `player` snapshot (through a Media3 `MediaController`), Spotify media-session state |
 | `RadioViewModel` | Activity (`viewModel()`) | `RadioState`, `favorites`, `recents`, `queue` |
 | `SpotifyViewModel` | Activity (`viewModel()`) | Spotify sign-in and library state |
+| `TravelPlansViewModel` | Activity (`viewModel()`) | Travel plans state and import result; changes go to the process-wide `PlanRepository` |
 | `PhoneViewModel` | Activity (`viewModel()`) | `contacts`, `recents`, `favoriteKeys` |
 | `WebViewModel` | Activity (`viewModel()`) | Owns the single `WebView`, address input, progress, history flags |
 | `MapNavViewModel` | Activity | Search query, result panel, transient messages for the map |

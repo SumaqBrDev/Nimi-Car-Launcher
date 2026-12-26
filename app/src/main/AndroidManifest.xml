@@ -47,6 +47,8 @@
         <package android:name="com.waze" />
         <package android:name="com.google.android.gms" />
         <package android:name="com.spotify.music" />
+        <package android:name="app.organicmaps" />
+        <package android:name="app.organicmaps.web" />
     </queries>
 
     <application

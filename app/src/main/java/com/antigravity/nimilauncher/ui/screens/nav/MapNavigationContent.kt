@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +59,7 @@ import com.antigravity.nimilauncher.ui.PanelKind
 import com.antigravity.nimilauncher.ui.Screen
 import com.antigravity.nimilauncher.ui.components.AutoTextField
 import com.antigravity.nimilauncher.ui.components.PanelRadius
+import com.antigravity.nimilauncher.ui.components.PrimaryButton
 import com.antigravity.nimilauncher.ui.isGranted
 import com.antigravity.nimilauncher.ui.navigateTo
 import com.antigravity.nimilauncher.ui.openLocationSettings
@@ -93,6 +95,7 @@ fun MapNavigationContent(
     modifier: Modifier = Modifier,
     handleRequests: Boolean = true,
     mapVm: MapNavViewModel = viewModel(),
+    onTravelPlans: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() } ?: return
@@ -246,6 +249,13 @@ fun MapNavigationContent(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { mapVm.search(query) }),
                 )
+                if (onTravelPlans != null && panel.kind == PanelKind.NONE && !nav.active) {
+                    PrimaryButton(
+                        text = stringResource(R.string.plans_title),
+                        onClick = onTravelPlans,
+                        icon = Icons.Rounded.Route,
+                    )
+                }
                 if (panel.kind != PanelKind.NONE) {
                     PlaceList(
                         panel = panel,

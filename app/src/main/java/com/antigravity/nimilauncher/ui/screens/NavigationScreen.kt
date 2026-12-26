@@ -1,5 +1,6 @@
 package com.antigravity.nimilauncher.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,6 +58,7 @@ import com.antigravity.nimilauncher.ui.components.PrimaryButton
 import com.antigravity.nimilauncher.ui.components.SecondaryButton
 import com.antigravity.nimilauncher.ui.components.tappable
 import com.antigravity.nimilauncher.ui.screens.nav.MapNavigationContent
+import com.antigravity.nimilauncher.ui.screens.plans.TravelPlansScreen
 import com.antigravity.nimilauncher.ui.launchPackage
 import com.antigravity.nimilauncher.ui.navigateTo
 import com.antigravity.nimilauncher.ui.theme.Auto
@@ -66,7 +69,8 @@ private const val WAZE = "com.waze"
 /**
  * Navigation entry point. Uses the in-app Google map when the engine is Built-in and a Maps key is
  * configured; otherwise shows the external-app shortcuts (with a key-missing notice when relevant).
- * [handleRequests] must be true only for the visible instance so dashboard requests are consumed once.
+ * [handleRequests] must be true only for the visible instance so dashboard requests are consumed once;
+ * only that instance offers the offline travel plans.
  */
 @Composable
 fun NavigationScreen(
@@ -77,10 +81,15 @@ fun NavigationScreen(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val builtIn = settings.navEngine == NavEngine.BUILT_IN
-    if (builtIn && MapsConfig.hasKey) {
-        MapNavigationContent(vm, dashboard, modifier, handleRequests)
+    val plansOpen by vm.travelPlansOpen.collectAsStateWithLifecycle()
+    val openPlans: (() -> Unit)? = if (handleRequests) ({ vm.setTravelPlansOpen(true) }) else null
+    if (handleRequests && plansOpen) {
+        BackHandler { vm.setTravelPlansOpen(false) }
+        TravelPlansScreen(vm, dashboard, onClose = { vm.setTravelPlansOpen(false) }, modifier = modifier)
+    } else if (builtIn && MapsConfig.hasKey) {
+        MapNavigationContent(vm, dashboard, modifier, handleRequests, onTravelPlans = openPlans)
     } else {
-        ExternalNavigationPanel(vm, modifier, handleRequests, keyMissing = builtIn)
+        ExternalNavigationPanel(vm, modifier, handleRequests, keyMissing = builtIn, onTravelPlans = openPlans)
     }
 }
 
@@ -91,6 +100,7 @@ fun ExternalNavigationPanel(
     modifier: Modifier = Modifier,
     handleRequests: Boolean = true,
     keyMissing: Boolean = false,
+    onTravelPlans: (() -> Unit)? = null,
 ) {
     val colors = Auto.colors
     val context = LocalContext.current
@@ -128,6 +138,14 @@ fun ExternalNavigationPanel(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (onTravelPlans != null) {
+            PrimaryButton(
+                text = stringResource(R.string.plans_title),
+                onClick = onTravelPlans,
+                icon = Icons.Rounded.Route,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (keyMissing) {
             AutoCard(modifier = Modifier.fillMaxWidth()) {
                 Row(

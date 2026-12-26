@@ -7,6 +7,8 @@ import com.antigravity.nimilauncher.data.AppLocale
 import com.antigravity.nimilauncher.data.AuthRepository
 import com.antigravity.nimilauncher.data.NavUsageRepository
 import com.antigravity.nimilauncher.data.SettingsRepository
+import com.antigravity.nimilauncher.data.plans.PlanRepository
+import com.antigravity.nimilauncher.data.plans.PlanStore
 import com.antigravity.nimilauncher.data.obd.ObdRepository
 import com.antigravity.nimilauncher.data.demo.DemoObdFeed
 import com.antigravity.nimilauncher.data.demo.DemoSpotifySource
@@ -21,6 +23,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.io.File
 
 /** Application entry point: owns shared singletons and optional analytics. */
 class App : Application() {
@@ -34,6 +37,9 @@ class App : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + uncaughtHandler)
 
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
+
+    /** Offline travel plans, stored in a local file and never sent anywhere. */
+    val travelPlans: PlanRepository by lazy { PlanRepository(PlanStore(File(filesDir, "travel_plans.json")), appScope) }
 
     /** Owner of the optional OBD-II link; idle (and Bluetooth untouched) until the user enables it. */
     val obd: ObdRepository by lazy { ObdRepository(this, settings, appScope, DemoObdFeed.readings().takeIf { BuildConfig.DEMO_MODE }) }

@@ -11,10 +11,13 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.antigravity.nimilauncher.R
+import com.antigravity.nimilauncher.data.plans.NavLinks
+import com.antigravity.nimilauncher.data.plans.TravelStop
 import com.antigravity.nimilauncher.data.notificationRuntimePermission
 
 private const val GOOGLE_MAPS = "com.google.android.apps.maps"
 private const val WAZE = "com.waze"
+private const val ORGANIC_MAPS_SITE = "https://organicmaps.app/"
 
 /** Permission name for reading device audio on the running Android version. */
 fun audioPermission(): String =
@@ -76,6 +79,31 @@ fun Context.navigateTo(address: String, navPackage: String) {
     }
     val direct = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(target)
     val generic = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded"))
+    if (!startSafely(direct) && !startSafely(generic)) toast(R.string.nav_error_no_app)
+}
+
+/** The installed Organic Maps package (Play Store build first), or null. */
+fun Context.organicMapsPackage(): String? =
+    NavLinks.ORGANIC_MAPS_PACKAGES.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+
+/** Sends an Organic Maps deep link to [packageName]. */
+fun Context.openOrganicMaps(link: String, packageName: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(packageName)
+    if (!startSafely(intent)) toast(R.string.error_app_unavailable)
+}
+
+/** Opens the Organic Maps store page, or its website on devices without a store app. */
+fun Context.openOrganicMapsStore() {
+    val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${NavLinks.ORGANIC_MAPS_PACKAGES.first()}"))
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse(ORGANIC_MAPS_SITE))
+    if (!startSafely(store) && !startSafely(web)) toast(R.string.error_app_unavailable)
+}
+
+/** Starts Google Maps turn-by-turn to the exact coordinates of [stop], or any app that shows a geo: URI. */
+fun Context.navigateWithGoogleMaps(stop: TravelStop) {
+    val direct = Intent(Intent.ACTION_VIEW, Uri.parse(NavLinks.googleNavigation(stop))).setPackage(GOOGLE_MAPS)
+    val point = NavLinks.coordinates(stop.lat, stop.lon)
+    val generic = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$point"))
     if (!startSafely(direct) && !startSafely(generic)) toast(R.string.nav_error_no_app)
 }
 

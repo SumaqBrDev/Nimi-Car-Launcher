@@ -92,6 +92,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _screen = MutableStateFlow(Screen.HOME)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
+    private val _travelPlansOpen = MutableStateFlow(false)
+
+    /** True while the Navigation screen shows the travel plans instead of the map or shortcuts. */
+    val travelPlansOpen: StateFlow<Boolean> = _travelPlansOpen.asStateFlow()
+
+    /** Shows or hides the travel plans inside the Navigation screen. */
+    fun setTravelPlansOpen(open: Boolean) {
+        _travelPlansOpen.value = open
+    }
+
     private val _navigationRequest = MutableStateFlow<NavigationRequest?>(null)
 
     /** Pending destination raised from the dashboard; null once consumed. */
@@ -146,12 +156,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun navigate(target: Screen) {
+        // Choosing Navigation on the main bar always leads back to the map or shortcuts.
+        if (target == Screen.NAVIGATION) _travelPlansOpen.value = false
         _screen.value = target
     }
 
     /** Stores [request] and switches to the navigation screen, which must consume it. */
     fun requestNavigation(request: NavigationRequest) {
         _navigationRequest.value = request
+        _travelPlansOpen.value = false
         _screen.value = Screen.NAVIGATION
     }
 

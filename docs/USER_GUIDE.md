@@ -77,6 +77,22 @@ Grant only the permissions you need:
 
 Try Nimi for a while before setting it as the default launcher.
 
+## Prepare a trip without internet
+
+The built-in Google map needs internet. **Travel plans** keeps your stops on the head unit and hands their exact coordinates to Organic Maps, which has offline maps and voice guidance. Do all of this at home, on Wi-Fi:
+
+1. Install **Organic Maps** on the head unit. With the Play Store, install it from there. Without it, download the APK from <https://organicmaps.app/> (or its GitHub releases) and install it like Nimi. Nimi works with either version.
+2. Open Organic Maps and download **every region** you will drive through, including the ones on the way. Turn on a voice for guidance if your head unit has one.
+3. In Nimi, open **Navigate > Travel plans**.
+4. Tap **Import file** for a GPX, KML or KMZ file (Google My Maps and Organic Maps can export them), or **New plan** and **Add stop**. A stop accepts coordinates such as `-13.1631, -72.5450` or a full Google Maps link. Short links (`maps.app.goo.gl`) need internet: open them first and copy the coordinates.
+5. **Test it**: turn off the internet, restart the head unit, open the plan and press **Navigate**.
+
+**Keep your original GPX or KML files.** Plans live only inside Nimi: uninstalling Nimi or clearing its data erases them.
+
+On the road, the top card shows the next stop. Tap a stop to mark it as visited.
+
+What happens after **Navigate**: when Nimi has a recent GPS position, Organic Maps draws the route; tap **Start** and accept starting from your current location. Without a recent position it shows the place; tap **Route to**, then **Start**.
+
 ## 5. What works without extra setup
 
 Speedometer, trip timer, weather, radio, local music, controls for other music apps, themes, phone and app shortcuts work without keys. Weather and radio need an internet connection. Destinations open in an external navigation app such as Google Maps or Waze, which must be installed.
